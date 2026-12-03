@@ -104,6 +104,33 @@ Use MCP for evidence retrieval, not as the wake-up mechanism. The webhook starts
 - OpenBot keeps delivery receipts for 7 days. Replays after that window can start another run.
 - A later agent failure is visible in OpenBot routine history, not Kaptanto's DLQ. Side effects need their own idempotency checks.
 
+## Native Local API Action
+
+Use the `openbot` action when Kaptanto and OpenBot run on the same host and you want OpenBot's local automation API instead of a signed remote webhook. Enable **Local scripts** for the target agent in OpenBot first. The companion adapter rereads OpenBot's loopback URL and token on every delivery, so OpenBot restarts do not leave stale credentials.
+
+Find the automation directory in OpenBot's **Local scripts** documentation, then start the adapter from the repository root directly on that host as the same OS user:
+
+```bash
+export OPENBOT_AUTOMATION_DIR="$HOME/Library/Application Support/OpenBot/automation" # macOS example
+export OPENBOT_RELAY_TOKEN="$(openssl rand -hex 32)"
+export OPENBOT_ADAPTER_ADDR="127.0.0.1:8787"
+go run ./examples/integrations/openbot/adapter
+```
+
+In another shell at the repository root, export the same relay token and start Kaptanto with the native action:
+
+```bash
+export OPENBOT_RELAY_TOKEN="<the same random token>"
+export OPENBOT_ADAPTER_URL="http://127.0.0.1:8787"
+go run ./cmd/kaptanto --config examples/integrations/openbot/kaptanto.local.yaml
+```
+
+Replace `agent-1` in `kaptanto.local.yaml` with the real agent ID. The default message mode passes Kaptanto's idempotency key as OpenBot's `clientMessageId`, which OpenBot deduplicates for 24 hours. Set `routine-id` only when a particular routine is required: routine runs have no retry key, so a retried delivery can start duplicate work.
+
+Native local mode forwards the full configured event; the remote webhook mode's task-type allowlist and minimal projection do not apply to it. Restrict tables, operations, and `tables.columns`, or use a transform, to send only the intended data.
+
+Both modes reject events over OpenBot's 4,000-character payload limit. Narrow `tables.columns`, routing rules, or use a transform to keep payloads small. The adapter only accepts bearer-authenticated requests and only connects to the loopback URL supplied by OpenBot; it never logs the OpenBot token.
+
 ## Adapter Tests
 
 From the repository root:
@@ -112,4 +139,4 @@ From the repository root:
 go test ./examples/integrations/openbot/adapter
 ```
 
-The tests cover OpenBot's exact signature bytes, deterministic delivery IDs, payload projection, allowlisting, outbox-only inserts, authentication, and retryable upstream statuses.
+The tests cover OpenBot's exact signature bytes, deterministic delivery IDs, payload projection, allowlisting, outbox-only inserts, authentication, local credential rotation, retry-safe message IDs, routine envelopes, payload limits, and retryable upstream statuses.

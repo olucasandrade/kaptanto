@@ -59,12 +59,13 @@ type openBotData struct {
 }
 
 type handler struct {
-	upstreamURL string
-	secret      []byte
-	relayToken  string
-	allowed     map[string]struct{}
-	client      *http.Client
-	now         func() time.Time
+	upstreamURL   string
+	secret        []byte
+	relayToken    string
+	allowed       map[string]struct{}
+	automationDir string
+	client        *http.Client
+	now           func() time.Time
 }
 
 func main() {
@@ -75,21 +76,29 @@ func main() {
 }
 
 func run() error {
-	upstream, err := parseUpstream(os.Getenv("OPENBOT_WEBHOOK_URL"))
-	if err != nil {
-		return err
-	}
-	secret := os.Getenv("OPENBOT_WEBHOOK_SECRET")
-	if secret == "" {
-		return errors.New("OPENBOT_WEBHOOK_SECRET is required")
+	automationDir := strings.TrimSpace(os.Getenv("OPENBOT_AUTOMATION_DIR"))
+	var upstream, secret string
+	var allowed map[string]struct{}
+	if rawUpstream := os.Getenv("OPENBOT_WEBHOOK_URL"); rawUpstream != "" {
+		var err error
+		upstream, err = parseUpstream(rawUpstream)
+		if err != nil {
+			return err
+		}
+		secret = os.Getenv("OPENBOT_WEBHOOK_SECRET")
+		if secret == "" {
+			return errors.New("OPENBOT_WEBHOOK_SECRET is required when OPENBOT_WEBHOOK_URL is set")
+		}
+		allowed = parseAllowlist(os.Getenv("OPENBOT_ALLOWED_TASK_TYPES"))
+		if len(allowed) == 0 {
+			return errors.New("OPENBOT_ALLOWED_TASK_TYPES must name at least one task type")
+		}
+	} else if automationDir == "" {
+		return errors.New("set OPENBOT_AUTOMATION_DIR for local API mode or OPENBOT_WEBHOOK_URL for webhook mode")
 	}
 	relayToken := os.Getenv("OPENBOT_RELAY_TOKEN")
 	if relayToken == "" {
 		return errors.New("OPENBOT_RELAY_TOKEN is required")
-	}
-	allowed := parseAllowlist(os.Getenv("OPENBOT_ALLOWED_TASK_TYPES"))
-	if len(allowed) == 0 {
-		return errors.New("OPENBOT_ALLOWED_TASK_TYPES must name at least one task type")
 	}
 	addr := os.Getenv("OPENBOT_ADAPTER_ADDR")
 	if addr == "" {
@@ -97,10 +106,11 @@ func run() error {
 	}
 
 	h := &handler{
-		upstreamURL: upstream,
-		secret:      []byte(secret),
-		relayToken:  relayToken,
-		allowed:     allowed,
+		upstreamURL:   upstream,
+		secret:        []byte(secret),
+		relayToken:    relayToken,
+		allowed:       allowed,
+		automationDir: automationDir,
 		client: &http.Client{
 			Timeout: 10 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -109,13 +119,20 @@ func run() error {
 		},
 		now: time.Now,
 	}
-	slog.Info("OpenBot adapter listening", "addr", addr, "allowed_task_types", len(allowed))
+	slog.Info("OpenBot adapter listening", "addr", addr, "webhook_mode", upstream != "", "local_api_mode", automationDir != "")
 	return http.ListenAndServe(addr, h.routes())
 }
 
 func (h *handler) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("POST /v1/events", h)
+	if h.upstreamURL != "" {
+		mux.Handle("POST /v1/events", h)
+	}
+	if h.automationDir != "" {
+		local := &localHandler{relayToken: h.relayToken, automationDir: h.automationDir, client: h.client}
+		mux.Handle("POST /v1/local/agents/{agentID}/messages", local)
+		mux.Handle("POST /v1/local/agents/{agentID}/routines/{routineID}/run", local)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, "ok\n")
@@ -268,7 +285,7 @@ func (h *handler) forward(ctx context.Context, body []byte, idempotencyKey strin
 	if err != nil {
 		return 0, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	return resp.StatusCode, nil
 }

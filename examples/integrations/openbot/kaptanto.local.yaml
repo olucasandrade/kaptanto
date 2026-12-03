@@ -1,0 +1,20 @@
+source: postgres://postgres:postgres@localhost:5446/app?sslmode=disable
+output: none
+data-dir: /tmp/kaptanto-openbot-local
+source-id: openbot_local_demo
+
+tables:
+  public.agent_task_requests:
+    columns: [id, task_type, entity_type, entity_id, payload, requested_by, created_at]
+
+actions:
+  - name: openbot-agent-message
+    type: openbot
+    params:
+      adapter-url: ${OPENBOT_ADAPTER_URL}
+      relay-token: ${OPENBOT_RELAY_TOKEN}
+      agent-id: agent-1
+      # Omit routine-id for OpenBot's retry-safe message deduplication.
+    match:
+      tables: ["public.agent_task_requests"]
+      operations: [insert]

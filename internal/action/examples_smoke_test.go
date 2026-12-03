@@ -53,6 +53,10 @@ func TestExamplesConfigsLoad(t *testing.T) {
 				t.Setenv("OPENBOT_RELAY_TOKEN", "smoke-relay-token")
 				t.Setenv("KAPTANTO_MCP_API_KEY", "smoke-mcp-key")
 			}
+			if name == "grokbot" {
+				t.Setenv("GROKBOT_WEBHOOK_URL", "https://example.com/routine")
+				t.Setenv("GROKBOT_WEBHOOK_KEY", "smoke-routine-key")
+			}
 			if name == "rag-pgvector" {
 				t.Setenv("VECTOR_DSN", "postgres://postgres:postgres@127.0.0.1:5432/rag?sslmode=disable")
 			}
