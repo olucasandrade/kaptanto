@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -50,6 +51,36 @@ func TestLocalMessageUsesStableClientIDAndCurrentCredentials(t *testing.T) {
 	rec = performLocalRequest(h, "/v1/local/agents/agent-1/messages", localEvent())
 	if rec.Code != http.StatusAccepted || gotAuth != "Bearer rotated-token" || calls.Load() != 2 {
 		t.Fatalf("credential rotation failed: status = %d, auth = %q, calls = %d", rec.Code, gotAuth, calls.Load())
+	}
+}
+
+func TestLocalMessageHashesLongClientIDWithoutChangingEvent(t *testing.T) {
+	longKey := strings.Repeat("long-key-", 20)
+	raw := `{"id":"event-1","idempotency_key":"` + longKey + `","operation":"insert","schema":"public","table":"orders","after":{"id":1,"status":"failed"}}`
+	req := httptest.NewRequest(http.MethodPost, "/v1/local/agents/agent-1/messages", nil)
+	req.SetPathValue("agentID", "agent-1")
+	path, body, err := localRequest(req, changeEvent{IdempotencyKey: longKey}, []byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path != "/v1/agents/agent-1/messages" {
+		t.Fatalf("path = %q", path)
+	}
+	var got struct {
+		Text            string `json:"text"`
+		ClientMessageID string `json:"clientMessageId"`
+	}
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.ClientMessageID) != sha256.Size*2 {
+		t.Fatalf("clientMessageId length = %d, value = %q", len(got.ClientMessageID), got.ClientMessageID)
+	}
+	if got.ClientMessageID != "200dbe07f3d20222a0291d9fd0c9929e4343f40a022745f2687e659d65c6df3f" {
+		t.Fatalf("clientMessageId = %q", got.ClientMessageID)
+	}
+	if got.Text != openBotMessagePrefix+raw {
+		t.Fatalf("message text changed: %q", got.Text)
 	}
 }
 

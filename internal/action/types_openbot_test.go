@@ -21,7 +21,10 @@ func TestOpenBot_MessageGoldenRequest(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.EscapedPath()
 		gotAuth = r.Header.Get("Authorization")
-		require.NoError(t, json.NewDecoder(r.Body).Decode(&gotBody))
+		if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&gotBody)) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		w.WriteHeader(http.StatusAccepted)
 	}))
 	defer srv.Close()
@@ -65,10 +68,30 @@ func TestOpenBot_RoutinePathAndPinnedBatch(t *testing.T) {
 
 func TestOpenBot_RejectsInvalidConfigAndLiteralSecrets(t *testing.T) {
 	typ := action.DefaultRegistry.Lookup("openbot")
-	_, _, err := typ.Build(action.ResolvedParams{"adapter-url": "file:///tmp/openbot", "agent-id": "agent-1"})
-	require.Error(t, err)
+	for _, tc := range []struct {
+		name       string
+		adapterURL string
+		wantPath   string
+		wantErr    bool
+	}{
+		{name: "unsupported scheme", adapterURL: "file:///tmp/openbot", wantErr: true},
+		{name: "empty query", adapterURL: "http://127.0.0.1:8787/base?", wantErr: true},
+		{name: "empty fragment", adapterURL: "http://127.0.0.1:8787/base#", wantErr: true},
+		{name: "percent encoded path", adapterURL: "http://127.0.0.1:8787/base%2Fpath", wantPath: "/base%2Fpath/v1/local/agents/agent-1/messages"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, _, err := typ.Build(action.ResolvedParams{"adapter-url": tc.adapterURL, "agent-id": "agent-1"})
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "http://127.0.0.1:8787"+tc.wantPath, cfg.URL)
+		})
+	}
 
-	_, err = action.BuildConsumersWithRegistry(&config.Config{Actions: []config.ActionConfig{{
+	t.Setenv("OPENBOT_RELAY_TOKEN", "test-relay-token")
+	_, err := action.BuildConsumersWithRegistry(&config.Config{Actions: []config.ActionConfig{{
 		Name: "literal-secret",
 		Type: "openbot",
 		Params: map[string]string{
@@ -78,7 +101,8 @@ func TestOpenBot_RejectsInvalidConfigAndLiteralSecrets(t *testing.T) {
 		},
 	}}}, observability.NewKaptantoMetrics(), openBotRegistry())
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "secret")
+	assert.Contains(t, err.Error(), "adapter-url")
+	assert.Contains(t, err.Error(), "environment variable")
 }
 
 func TestOpenBot_ResponseClassification(t *testing.T) {

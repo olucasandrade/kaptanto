@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,13 +47,13 @@ func (h *localHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	baseURL, token, err := readAutomationCredentials(h.automationDir)
 	if err != nil {
-		slog.Warn("OpenBot local credentials unavailable", "error", err)
+		slog.Warn("OpenBot local credentials unavailable")
 		http.Error(w, "OpenBot local automation is unavailable", http.StatusBadGateway)
 		return
 	}
 	status, err := h.forwardLocal(r, baseURL+path, token, body)
 	if err != nil {
-		slog.Warn("OpenBot local delivery failed", "event_id", event.ID, "error", err)
+		slog.Warn("OpenBot local delivery failed")
 		http.Error(w, "OpenBot local delivery failed", http.StatusBadGateway)
 		return
 	}
@@ -94,8 +96,10 @@ func localRequest(r *http.Request, event changeEvent, raw []byte) (string, []byt
 		return agentPath + "/routines/" + url.PathEscape(routineID) + "/run", body, err
 	}
 
-	if len(event.IdempotencyKey) > 128 {
-		return "", nil, errors.New("idempotency key exceeds OpenBot's 128-byte clientMessageId limit")
+	clientMessageID := event.IdempotencyKey
+	if len(clientMessageID) > 128 {
+		digest := sha256.Sum256([]byte(clientMessageID))
+		clientMessageID = hex.EncodeToString(digest[:])
 	}
 	text := openBotMessagePrefix + string(raw)
 	if utf8.RuneCountInString(text) > maxOpenBotPayloadChars {
@@ -104,7 +108,7 @@ func localRequest(r *http.Request, event changeEvent, raw []byte) (string, []byt
 	body, err := json.Marshal(struct {
 		Text            string `json:"text"`
 		ClientMessageID string `json:"clientMessageId"`
-	}{Text: text, ClientMessageID: event.IdempotencyKey})
+	}{Text: text, ClientMessageID: clientMessageID})
 	return agentPath + "/messages", body, err
 }
 

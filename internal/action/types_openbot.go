@@ -47,7 +47,7 @@ func (*openBotType) ComputedAuthHeaders() []string { return []string{"Authorizat
 func (*openBotType) Build(p ResolvedParams) (config.WebhookSinkConfig, config.TransformConfig, error) {
 	adapterURL := strings.TrimRight(strings.TrimSpace(p["adapter-url"]), "/")
 	u, err := url.Parse(adapterURL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || strings.ContainsAny(adapterURL, "?#") {
 		return config.WebhookSinkConfig{}, config.TransformConfig{}, fmt.Errorf("openbot: adapter-url must be an absolute HTTP(S) URL without user info, query, or fragment")
 	}
 	agentID := strings.TrimSpace(p["agent-id"])

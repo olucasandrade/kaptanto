@@ -28,6 +28,7 @@ Narrow the monitored columns in `kaptanto.yaml` so the agent receives only the d
 With a logical-replication-enabled Postgres database available at the configured DSN:
 
 ```bash
+cd ../../..
 go run ./cmd/kaptanto --config examples/integrations/grokbot/kaptanto.yaml
 ```
 
