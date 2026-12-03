@@ -70,6 +70,7 @@ func (f *fakeBatchResults) Exec() (pgconn.CommandTag, error) {
 func (f *fakeBatchResults) Query() (pgx.Rows, error) { return nil, errors.New("unused") }
 func (f *fakeBatchResults) QueryRow() pgx.Row        { return nil }
 func (f *fakeBatchResults) Close() error             { return nil }
+func (f *fakeBatchResults) Tx() pgx.Tx               { return nil }
 
 func TestPGVectorStore_UnitPaths(t *testing.T) {
 	db := &fakePGX{}
