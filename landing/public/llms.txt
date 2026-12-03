@@ -1,0 +1,9 @@
+# Kaptanto
+
+> Kaptanto is an open-source, single static Go binary for universal database Change Data Capture. It captures PostgreSQL WAL logical replication and MongoDB Change Streams, normalizes changes into unified events, and delivers them to streaming and broker outputs.
+
+- [Website](https://kaptan.to/)
+- [Documentation](https://kaptan.to/docs/)
+- [Source code](https://github.com/olucasandrade/kaptanto)
+
+Outputs include stdout, Server-Sent Events, gRPC, Kafka, NATS, Amazon SQS, Google Pub/Sub, and RabbitMQ.
