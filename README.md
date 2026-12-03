@@ -208,6 +208,8 @@ actions:
 | `vector-upsert` | `api-key` (secret), `index-host`, `vector-field` | Upsert vectors to Pinecone |
 | `inngest` | `event-key` (secret) | Send events to Inngest |
 | `triggerdev` | `api-key` (secret) | Trigger Trigger.dev tasks |
+| `openbot` | `adapter-url`, `relay-token` (secrets), `agent-id`, optional `routine-id` | Send events to a local OpenBot agent through its companion adapter |
+| `grokbot` | `webhook-url`, `key` (secrets) | Trigger a Grok Bot routine through its authenticated webhook |
 
 Secret params must use `${VAR}` env-var references — they are never logged or included in the OpenAPI spec.
 
@@ -232,6 +234,8 @@ Self-contained examples for workflow platforms live in `examples/`:
 - **n8n** — `examples/integrations/n8n-trigger/` (SSE trigger node, see also `packages/n8n-nodes-kaptanto/`)
 - **Inngest** — `examples/integrations/inngest/` (Docker Compose + function handler)
 - **Trigger.dev** — `examples/integrations/trigger-dev/` (task definition + config)
+- **OpenBot** — `examples/integrations/openbot/` (signed webhooks and native local-agent actions)
+- **Grok Bot** — `examples/integrations/grokbot/` (authenticated routine webhook + config)
 
 ## AI-native
 

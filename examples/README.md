@@ -30,7 +30,8 @@ These examples include:
 - `integrations/inngest`: Postgres CDC events trigger Inngest functions with automatic deduplication via `idempotency_key → id` mapping.
 - `integrations/trigger-dev`: Trigger.dev v3 tasks react to CDC events with durable execution and `wait.forEvent`; covers cloud and self-hosted API URLs.
 - `integrations/n8n-trigger`: n8n workflows triggered by CDC events via the `n8n-nodes-kaptanto` community node and Kaptanto's SSE output.
-- `integrations/openbot`: allowlisted Postgres outbox tasks trigger signed OpenBot webhook routines through a stateless adapter with deterministic delivery IDs.
+- `integrations/openbot`: allowlisted Postgres outbox tasks trigger signed OpenBot webhook routines, or native `openbot` actions use the local companion adapter with rotating credentials and retry-safe message IDs.
+- `integrations/grokbot`: filtered order failures trigger an authenticated Grok Bot routine with one raw CDC event per request.
 
 ## Supporting Examples (`supporting/`)
 

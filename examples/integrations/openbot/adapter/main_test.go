@@ -40,7 +40,7 @@ func TestEventDeliverySignatureAndProjection(t *testing.T) {
 			t.Fatalf("timestamp = %q", timestamp)
 		}
 		mac := hmac.New(sha256.New, []byte("openbot-secret"))
-		fmt.Fprintf(mac, "%s.%s.%s", timestamp, wantDeliveryString(), body)
+		_, _ = fmt.Fprintf(mac, "%s.%s.%s", timestamp, wantDeliveryString(), body)
 		wantSignature := "sha256=" + hex.EncodeToString(mac.Sum(nil))
 		if got := r.Header.Get("X-OpenBot-Signature"); got != wantSignature {
 			t.Fatalf("signature = %q, want %q", got, wantSignature)

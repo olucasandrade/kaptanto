@@ -1,0 +1,19 @@
+source: postgres://postgres:postgres@localhost:5432/app?sslmode=disable
+output: none
+data-dir: /tmp/kaptanto-grokbot
+source-id: grokbot_demo
+
+tables:
+  public.orders:
+    columns: [id, status, total]
+
+actions:
+  - name: failed-payment-agent
+    type: grokbot
+    params:
+      webhook-url: ${GROKBOT_WEBHOOK_URL}
+      key: ${GROKBOT_WEBHOOK_KEY}
+    match:
+      tables: ["public.orders"]
+      operations: [update]
+      where: "after.status = 'failed'"
