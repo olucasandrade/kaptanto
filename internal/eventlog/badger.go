@@ -184,6 +184,18 @@ func (b *BadgerEventLog) Append(ev *event.ChangeEvent) (uint64, error) {
 			return fmt.Errorf("eventlog: dedup check: %w", err)
 		}
 
+		prevTip, hasPrev, err := lastChainTip(txn, partition)
+		if err != nil {
+			return fmt.Errorf("eventlog: read chain tip: %w", err)
+		}
+		prevHash := [32]byte{}
+		if hasPrev {
+			prevHash = prevTip.hash
+		}
+		if _, err := writeChainEntry(txn, partition, seq, val, prevHash, b.retention); err != nil {
+			return err
+		}
+
 		partKey := encodePartKey(partition, seq)
 
 		// Write partition entry with TTL (LOG-01, LOG-04).
@@ -370,6 +382,7 @@ func (b *BadgerEventLog) commitChunk(items []preparedEvent, start, end int, seqs
 	hardMaxSize := b.db.MaxBatchSize()
 
 	return b.db.Update(func(txn *badger.Txn) error {
+		tips := make(map[uint32]chainTip)
 		for i := start; i < end; i++ {
 			item := items[i]
 
@@ -389,6 +402,22 @@ func (b *BadgerEventLog) commitChunk(items []preparedEvent, start, end int, seqs
 			} else if err != badger.ErrKeyNotFound {
 				return fmt.Errorf("eventlog: dedup check[%d]: %w", i, err)
 			}
+
+			tip, seen := tips[item.partition]
+			if !seen {
+				loaded, ok, err := lastChainTip(txn, item.partition)
+				if err != nil {
+					return fmt.Errorf("eventlog: read chain tip[%d]: %w", i, err)
+				}
+				if ok {
+					tip = loaded
+				}
+			}
+			sum, err := writeChainEntry(txn, item.partition, item.seq, item.val, tip.hash, b.retention)
+			if err != nil {
+				return err
+			}
+			tips[item.partition] = chainTip{seq: item.seq, hash: sum}
 
 			partKey := encodePartKey(item.partition, item.seq)
 

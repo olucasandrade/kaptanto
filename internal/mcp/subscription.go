@@ -151,14 +151,14 @@ func (r *ringBuffer) droppedCount() int {
 // subscription is a bounded ring-buffer router.Consumer (MCP-04).
 // Deliver never blocks and never returns an error.
 type subscription struct {
-	id         string
-	keyName    string
-	sessionID  string
-	acl        *ACL
-	match      routing.MatchConfig
-	matcher    *routing.Matcher
+	id          string
+	keyName     string
+	sessionID   string
+	acl         *ACL
+	match       routing.MatchConfig
+	matcher     *routing.Matcher
 	resourceURI string
-	createdAt  time.Time
+	createdAt   time.Time
 
 	mu     sync.Mutex
 	ring   *ringBuffer
@@ -168,11 +168,14 @@ type subscription struct {
 	nudgePending atomic.Bool
 	nudgeCancel  func()
 
+	notify  chan struct{} // depth-1 signal for wait_for_change
+	waiting atomic.Bool   // one active blocking waiter per subscription
+
 	clock    Clock
 	nudgeFn  func(uri string) // injectable; default → ResourceUpdated
-	onBuffer func()          // metrics: buffered
-	onDrop   func()          // metrics: dropped
-	onNudge  func()          // metrics: nudge sent
+	onBuffer func()           // metrics: buffered
+	onDrop   func()           // metrics: dropped
+	onNudge  func()           // metrics: nudge sent
 }
 
 var _ router.Consumer = (*subscription)(nil)
@@ -201,6 +204,13 @@ func (sub *subscription) Deliver(_ context.Context, entry eventlog.LogEntry) err
 	}
 	evicted := sub.ring.push(entry.Event)
 	sub.mu.Unlock()
+
+	if sub.notify != nil {
+		select {
+		case sub.notify <- struct{}{}:
+		default:
+		}
+	}
 
 	if sub.onBuffer != nil {
 		sub.onBuffer()
@@ -295,6 +305,7 @@ func (sub *subscription) snapshot() (buffered, dropped int) {
 
 // registerSubscriptionTools wires the four subscription tools.
 func (s *Server) registerSubscriptionTools() {
+	s.registerWaitForChangeTool()
 	sdk.AddTool(s.sdk, &sdk.Tool{
 		Name:        toolSubscribeToChanges,
 		Description: "Subscribe to CDC changes matching tables/operations/where. Returns a subscription_id and resource_uri; drain via get_recent_events. Ephemeral — re-subscribe on reconnect.",
@@ -425,6 +436,7 @@ func (s *Server) subscribeToChanges(key *ResolvedKey, sessionID string, in subsc
 		createdAt:   s.clock().Now(),
 		ring:        newRingBuffer(ringSize),
 		clock:       s.clock(),
+		notify:      make(chan struct{}, 1),
 	}
 	sub.nudgeFn = func(u string) {
 		_ = s.sdk.ResourceUpdated(context.Background(), &sdk.ResourceUpdatedNotificationParams{URI: u})

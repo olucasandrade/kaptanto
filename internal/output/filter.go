@@ -48,7 +48,13 @@ func NewEventFilter(tables []string, operations []string) *EventFilter {
 func (f *EventFilter) Allow(ev *event.ChangeEvent) bool {
 	if f.Tables != nil {
 		if _, ok := f.Tables[ev.Table]; !ok {
-			return false
+			qualified := ev.Table
+			if ev.Schema != "" {
+				qualified = ev.Schema + "." + ev.Table
+			}
+			if _, ok := f.Tables[qualified]; !ok {
+				return false
+			}
 		}
 	}
 	if f.Operations != nil {

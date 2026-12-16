@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/olucasandrade/kaptanto/internal/action"
+	"github.com/olucasandrade/kaptanto/internal/actionstate"
 	"github.com/olucasandrade/kaptanto/internal/backfill"
 	"github.com/olucasandrade/kaptanto/internal/checkpoint"
 	"github.com/olucasandrade/kaptanto/internal/cluster"
@@ -114,9 +116,27 @@ The name means "who captures" in Esperanto.`,
 	root.PersistentFlags().Bool("dlq-enabled", true, "enable the dead-letter queue for poison events (default on; --dlq-enabled=false restores pre-DLQ log-and-drop)")
 	root.PersistentFlags().String("dlq-path", "", "path to the DLQ SQLite store (default <data-dir>/dlq.db)")
 	root.PersistentFlags().Duration("dlq-retention", 0, "DLQ retention period (e.g. 168h); 0 keeps entries forever")
+	root.PersistentFlags().String("admin-addr", "", "admin HTTP API listen address (e.g. 127.0.0.1:7656); empty disables the admin server")
+	root.PersistentFlags().Int("admin-max-replay-jobs", 1, "maximum concurrent admin replay jobs")
+	root.PersistentFlags().Bool("admin-allow-remote", false, "allow the admin API to bind a non-loopback address (requires TLS + auth token)")
+	root.PersistentFlags().String("metrics-addr", "", "extra observability listener address for /metrics, /healthz, /openapi.json (useful with stdout output)")
+	root.PersistentFlags().String("audit-sign-key", "", "Ed25519 checkpoint signing key path (default <data-dir>/audit.key, auto-generated)")
+	root.PersistentFlags().String("audit-checkpoint-file", "", "signed checkpoint JSONL path (default <data-dir>/checkpoints.ndjson)")
+	root.PersistentFlags().String("audit-checkpoint-interval", "5m", "signed checkpoint interval (Go duration)")
 
 	root.Version = version.Version
 	root.AddCommand(newVersionCmd())
+	root.AddCommand(newRewindCmd())
+	root.AddCommand(newReplayCmd())
+	root.AddCommand(newVerifyCmd())
+	root.AddCommand(newDLQCmd())
+	root.AddCommand(newDoctorCmd())
+	root.AddCommand(newInitCmd())
+	root.AddCommand(newRecipesCmd())
+	root.AddCommand(newListenCmd())
+	root.AddCommand(newDeliveriesCmd())
+	root.AddCommand(newTopCmd())
+	root.AddCommand(newTuiCmd())
 
 	root.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
 		level, err := cmd.Flags().GetString("log-level")
@@ -269,6 +289,12 @@ func runPipeline(ctx context.Context, cfg *config.Config) error {
 		elPing = badgerEl.Ping
 	}
 
+	auditRt, _, _, err := prepareAuditRuntime(cfg)
+	if err != nil {
+		return fmt.Errorf("audit: %w", err)
+	}
+	auditRt.attachProvider(el)
+
 	var ckStore checkpoint.CheckpointStore
 	var ckProbe func() error
 	if cfg.HA {
@@ -353,6 +379,7 @@ func runPipeline(ctx context.Context, cfg *config.Config) error {
 	}
 
 	metrics := observability.NewKaptantoMetrics()
+	registerCaptureMetrics(el, metrics)
 
 	// Optional fail-open HTTP enricher (AIC-01/02). Wrap EventLog so every
 	// Append/AppendBatch path (WAL + backfill) enriches before the durable
@@ -448,12 +475,59 @@ func runPipeline(ctx context.Context, cfg *config.Config) error {
 	}
 
 	// Build and register action consumers (after primary output, before source start).
-	actionConsumers, err := action.BuildConsumers(cfg, metrics)
+	needsWindowStore := false
+	for i := range cfg.Actions {
+		if strings.TrimSpace(cfg.Actions[i].Debounce) != "" || strings.TrimSpace(cfg.Actions[i].Coalesce) != "" {
+			needsWindowStore = true
+			break
+		}
+	}
+	var actionStore actionstate.Store
+	if needsWindowStore {
+		if cfg.Cluster {
+			ps, err := actionstate.OpenPostgres(ctx, cfg.ClusterDSN)
+			if err != nil {
+				return fmt.Errorf("action state store: %w", err)
+			}
+			defer func() { _ = ps.Close() }()
+			actionStore = ps
+		} else {
+			ss, err := actionstate.OpenSQLite(filepath.Join(cfg.DataDir, "actions.db"))
+			if err != nil {
+				return fmt.Errorf("action state store: %w", err)
+			}
+			defer func() { _ = ss.Close() }()
+			actionStore = ss
+		}
+	}
+	actionNodeID := cfg.NodeID
+	if actionNodeID == "" {
+		actionNodeID = hostname
+	}
+	actionOpts := action.RuntimeOptions{
+		Metrics:      metrics,
+		PendingStore: actionStore,
+		DLQ:          dlqStore,
+		NodeID:       actionNodeID,
+		LeaseTTL:     30 * time.Second,
+		TickInterval: 100 * time.Millisecond,
+	}
+	if pm != nil {
+		actionOpts.IsPartitionOwned = pm.OwnsPartition
+	}
+	actionConsumers, err := action.BuildConsumersWithOptions(cfg, actionOpts)
 	if err != nil {
 		return err
 	}
+	var actionStarts []func(context.Context) error
 	for _, ac := range actionConsumers {
 		rtr.Register(ac)
+		if needsWindowStore {
+			if st, ok := ac.(action.Starter); ok {
+				starter := st
+				actionStarts = append(actionStarts, func(c context.Context) error { return starter.Start(c) })
+			}
+		}
 	}
 	if cfg.Output == "none" && len(actionConsumers) == 0 && !cfg.MCP.Enabled {
 		return fmt.Errorf("output: none requires at least one configured action or mcp.enabled")
@@ -468,8 +542,46 @@ func runPipeline(ctx context.Context, cfg *config.Config) error {
 		defer func() { _ = mcpServer.Close() }()
 	}
 
+	adminSrv, err := openAdminServer(cfg, el, rtr, metrics, healthHandler, dlqStore, actionStore, retention)
+	if err != nil {
+		return err
+	}
+	if adminSrv != nil {
+		defer func() { _ = adminSrv.Close() }()
+	}
+	extraServers := []func(context.Context) error{
+		auditRt.Run,
+	}
+	extraServers = append(extraServers, actionStarts...)
+	if adminSrv != nil {
+		extraServers = append(extraServers, adminSrv.Run)
+	}
+	if dlqStore != nil {
+		extraServers = append(extraServers, func(gctx context.Context) error {
+			ticker := time.NewTicker(2 * time.Second)
+			defer ticker.Stop()
+			for {
+				if entries, err := dlqStore.List(gctx, dlq.Filter{Limit: 100000}); err == nil {
+					metrics.DLQDepth.Set(float64(len(entries)))
+				}
+				select {
+				case <-gctx.Done():
+					return nil
+				case <-ticker.C:
+				}
+			}
+		})
+	}
+	if cfg.MetricsAddr != "" {
+		obsRun, err := buildExtraMetricsServer(cfg, metrics, healthHandler, openapiHandlerFor(cfg))
+		if err != nil {
+			return err
+		}
+		extraServers = append(extraServers, obsRun)
+	}
+
 	if cfg.SourceType() == "mongodb" {
-		return runMongoPipeline(ctx, cfg, ckStore, el, rtr, cursorRun, heartbeater, pm, outputServer, metrics, mcpServer)
+		return runMongoPipeline(ctx, cfg, ckStore, el, rtr, cursorRun, heartbeater, pm, outputServer, metrics, mcpServer, extraServers...)
 	}
 
 	tables := make([]string, 0, len(cfg.Tables))
@@ -542,6 +654,9 @@ func runPipeline(ctx context.Context, cfg *config.Config) error {
 		}
 	}
 
+	if len(bkPKCols) > 0 {
+		connector.Parser().SetPrimaryKeys(bkPKCols)
+	}
 	bkConfigs, err := buildBackfillConfigs(cfg.Tables, connCfg.SourceID, bkPKCols)
 	if err != nil {
 		return fmt.Errorf("backfill: %w", err)
@@ -561,6 +676,10 @@ func runPipeline(ctx context.Context, cfg *config.Config) error {
 	g.Go(func() error { return outputServer(gctx) })
 	if mcpServer != nil {
 		g.Go(func() error { return mcpServer.Run(gctx) })
+	}
+	for _, fn := range extraServers {
+		f := fn
+		g.Go(func() error { return f(gctx) })
 	}
 	if cfg.Cluster {
 		g.Go(func() error { heartbeater.Run(gctx); return nil })
