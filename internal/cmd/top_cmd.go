@@ -112,7 +112,7 @@ func newTopCmd() *cobra.Command {
 					isTTY = true
 				}
 			}
-			tui := isTTY && !plain
+			interactive := isTTY && !plain
 			if interval <= 0 {
 				interval = time.Second
 			}
@@ -139,13 +139,21 @@ func newTopCmd() *cobra.Command {
 							snap.EventsPerSec = (snap.EventsTotal - prevCopy.EventsTotal) / dt
 						}
 					}
-					top.Render(cmd.OutOrStdout(), snap, tui)
+					if file, ok := cmd.OutOrStdout().(*os.File); ok && interactive {
+						snap.PrevAt = time.Time{}
+						if prev != nil {
+							snap.PrevAt = prev.At
+						}
+						tui.RenderMetrics(file, cf.url, snap)
+					} else {
+						top.Render(cmd.OutOrStdout(), snap, false)
+					}
 					cp := snap
 					prev = &cp
 				}
 				select {
 				case <-ctx.Done():
-					if tui {
+					if interactive {
 						_, _ = fmt.Fprint(cmd.OutOrStdout(), "\033[?25h")
 					}
 					return nil

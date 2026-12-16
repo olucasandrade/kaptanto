@@ -450,6 +450,23 @@ func TestDashboardPublicShellAndProtectedAPI(t *testing.T) {
 	if resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "image/png") || len(logo) < 100 {
 		t.Fatalf("logo status=%d type=%q bytes=%d", resp.StatusCode, resp.Header.Get("Content-Type"), len(logo))
 	}
+	for path, typ := range map[string]string{"console.css": "text/css", "console.js": "text/javascript", "sans-400.woff2": "font/woff2", "mono-600.woff2": "font/woff2"} {
+		for _, method := range []string{"GET", "HEAD"} {
+			req, err := http.NewRequest(method, ts.URL+"/dashboard/"+path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := ts.Client().Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			if err != nil || res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), typ) || (len(data) > 0) != (method == "GET") || bytes.Contains(data, []byte("secret-token")) {
+				t.Fatalf("%s %s: %v %d bytes %v", method, path, res.Status, len(data), err)
+			}
+		}
+	}
 	// Root redirects to dashboard.
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err = client.Get(ts.URL + "/")

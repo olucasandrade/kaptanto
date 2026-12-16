@@ -174,17 +174,29 @@ kaptanto tui --url http://127.0.0.1:7656 --token "$TOKEN"
 # or: kaptanto top --url http://127.0.0.1:7656 --token "$TOKEN"
 ```
 
-Tabs (digits 1–9, Tab/Shift-Tab): **Overview**, **Stream**, **Tape**, **Rewind**,
-**Replay**, **Verify**, **DLQ**, **Actions**, **Doctor**. Actions:
+Use `1`–`9` or ←/→ to switch views. Wide terminals show a navigation rail.
+From 120 columns, you can inspect records beside the list. At smaller widths,
+Enter opens the selected record and Esc returns to the list. Use PgUp/PgDn
+to scroll, `r` to refresh and `q` or Ctrl-C to quit.
 
-- Stream: `P` start/stop universal tap, `C` clear, ↑/↓ select, Enter inspect JSON.
-- Rewind: Tab/↑/↓ fields, type values, Space toggles checkboxes, Enter previews JSONL,
-  `Ctrl-S` previews SQL, `Ctrl-A` applies to the target DSN.
-- Replay: Tab fields, Enter submits job, `j`/`k` select job, `c` cancels selected job.
-- DLQ: `j`/`k` select, Enter inspect payload, `p` replay to target, `d` twice deletes,
-  `t` toggles replay target primary/actions.
-- Verify / Doctor: Enter runs checks; Actions/Tape refresh with `r`.
-- `Ctrl-C` quits.
+| Key | View | Controls |
+| --- | --- | --- |
+| 1 | Overview | Monitor capture, delivery, errors and consumer lag |
+| 2 | Stream | `P` start/stop, `C` clear, ↑/↓ select, Enter inspect |
+| 3 | Tape | Check retention, coverage and snapshot completion |
+| 4 | Rewind | Enter previews rows, Ctrl-S previews SQL, Ctrl-A requests apply |
+| 5 | Replay | Enter submits, `j`/`k` select a job, `c` requests cancellation |
+| 6 | Verify | Enter checks the chain and signed checkpoints |
+| 7 | Dead letters | ↑/↓ select, Enter inspect, `t` switch target, `p` replay, `d` request deletion |
+| 8 | Actions | Inspect matching conditions and pending windows |
+| 9 | Doctor | Enter runs source readiness checks |
+
+On forms, Tab and Shift-Tab move between fields. Press `i` to type, then Enter
+or Esc to finish editing. While editing, digits and shortcut letters are ordinary
+text. Space toggles a focused checkbox outside edit mode. Replay starts in
+dry-run mode. Check the target before enabling delivery. For rewind apply,
+job cancellation and deletion, review the prompt and press `y` to confirm or
+Esc to cancel. Set `NO_COLOR=1` for monochrome output.
 
 `kaptanto top --once`, `--json`, `--plain`, and non-TTY invocations remain a metrics-only
 snapshot viewer against `/metrics` + `/healthz` (point `--url` at `--metrics-addr` for
@@ -203,20 +215,25 @@ call requires the admin bearer token (the token is stored in the browser's
 localStorage and sent as `Authorization: Bearer ...`). If the admin API was started
 with `--insecure` on loopback, it can be used without a token.
 
-Navigation is organized like an operations console (no numbered tabs):
+Open Commands with ⌘K or Ctrl+K. Type to filter, use the arrow keys to choose
+a page or command, and press Enter to open it. Esc closes the palette, an
+inspector drawer or a confirmation. A local instance with authentication
+disabled opens directly on Overview. After signing out, sign in with an empty
+token to reconnect to that instance.
 
 - **Overview** — health narrative, source → Kaptanto tape → output topology,
   live throughput chart, delivered/captured/lag/DLQ/actions/MCP/errors cards,
   per-table activity, consumer lag, and a “needs attention” panel.
 - **Live events** — universal event tap with consumer cursor, table/operation
-  filters, live/stop controls, event inspector, and copyable JSON.
-- **Tape & rewind** — tape coverage, point-in-time preview (JSONL/SQL), and
+  filters, pause/resume, column differences and copyable JSON. Apply filters
+  restarts the tap. The inspector stays on the same event as new rows arrive.
+- **Tape & rewind** — a table-aware time slider, point-in-time preview (JSONL/SQL), and
   server-side rewind apply with explicit destructive confirmation.
-- **Replay** — submit jobs, watch scanned/matched/delivered counters, and cancel.
+- **Replay** — dry-run by default, watch scanned/matched/delivered counters, and cancel.
 - **Audit & verify** — run chain/checkpoint verification and inspect mismatches.
 - **Action rules** — configured rules, matching conditions, debounce/coalesce
   windows, pending/matched/skipped/emitted counters.
-- **Dead letters** — inspect payloads, replay to the primary sink/actions, or
+- **Dead letters** — filter by ID, consumer, table or reason, inspect payloads, replay to the primary sink/actions, or
   delete with a confirmation modal.
 - **Doctor** — run source/pipeline readiness checks and copy fix SQL.
 
@@ -228,7 +245,7 @@ streaming fetch so it also works when the admin server is behind auth headers
 ### `kaptanto listen` interactive TUI
 
 In a terminal `kaptanto listen` opens an interactive delivery screen: ↑/↓ select,
-Enter show request/response detail, `r` replay selected, `R` replay all failed,
+Enter inspect request and response, PgUp/PgDn scroll, Esc close, `r` replay selected, `R` replay all failed,
 `f` failed-only filter, `g`/`G` top/bottom, `c` clear view, `q` quit. Use `--no-tui`
 for line output.
 

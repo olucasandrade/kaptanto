@@ -1,9 +1,13 @@
 package admin
 
 import (
-	_ "embed"
+	"embed"
 	"net/http"
+	"strings"
 )
+
+//go:embed dashboard/*.woff2 dashboard/*.css dashboard/*.js
+var consoleAssets embed.FS
 
 //go:embed dashboard.html
 var dashboardHTML []byte
@@ -22,6 +26,27 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		if r.Method == http.MethodGet {
 			_, _ = w.Write(dashboardLogo)
+		}
+		return
+	}
+	if name := strings.TrimPrefix(r.URL.Path, "/"); strings.HasPrefix(name, "dashboard/") && name != "dashboard/" {
+		data, err := consoleAssets.ReadFile(name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		typ := "font/woff2"
+		if strings.HasSuffix(name, ".css") {
+			typ = "text/css; charset=utf-8"
+		}
+		if strings.HasSuffix(name, ".js") {
+			typ = "text/javascript; charset=utf-8"
+		}
+		w.Header().Set("Content-Type", typ)
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.Method == http.MethodGet {
+			_, _ = w.Write(data)
 		}
 		return
 	}

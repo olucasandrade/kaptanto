@@ -7,6 +7,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
 	"github.com/olucasandrade/kaptanto/internal/auth"
 	"github.com/olucasandrade/kaptanto/internal/config"
 	"github.com/olucasandrade/kaptanto/internal/observability"
@@ -78,4 +82,27 @@ func buildExtraMetricsServer(cfg *config.Config, metrics *observability.Kaptanto
 		}
 		return nil
 	}, nil
+}
+
+// Health probes use short-lived connections separate from replication.
+func sourceHealthProbe(cfg *config.Config) observability.HealthProbe {
+	kind := cfg.SourceType()
+	return observability.HealthProbe{Name: kind, Check: func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if kind == "mongodb" {
+			client, err := mongo.Connect(options.Client().ApplyURI(cfg.Source).SetConnectTimeout(2 * time.Second))
+			if err != nil {
+				return err
+			}
+			defer func() { _ = client.Disconnect(ctx) }()
+			return client.Ping(ctx, nil)
+		}
+		conn, err := pgx.Connect(ctx, cfg.Source)
+		if err != nil {
+			return err
+		}
+		_ = conn.Close(context.Background())
+		return nil
+	}}
 }

@@ -52,8 +52,8 @@ type App struct {
 	// overview
 	statusInfo map[string]any
 	snap       *top.Snapshot
-	prevSnap   *top.Snapshot
-	healthOK   bool
+
+	healthOK bool
 
 	// stream
 	streamActive bool
@@ -90,7 +90,12 @@ type App struct {
 	dlqSel     int
 	dlqDetail  bool
 	dlqTarget  string
-	dlqConfirm bool
+	editing    bool
+	offset     int
+	confirm    string
+	busy       bool
+	result     chan *App
+	viewHeight int
 
 	// actions / doctor
 	actions []admin.ActionView
@@ -100,13 +105,13 @@ type App struct {
 // NewApp constructs the TUI app backed by an admin client.
 func NewApp(client *adminclient.Client) *App {
 	a := &App{
-		client:       client,
+		client: client, result: make(chan *App, 1),
 		streamCh:     make(chan streamMsg, 128),
 		streamFields: []string{"tui", ""},
 		rewindFields: []string{"", "10m", "", ""},
 		rewindChecks: []bool{false, false, false},
 		replayFields: []string{"", "now", "", "", "primary"},
-		replayChecks: []bool{false, false},
+		replayChecks: []bool{true, false},
 		dlqTarget:    "primary",
 	}
 	return a
@@ -120,7 +125,7 @@ func (a *App) Run(ctx context.Context, out io.Writer) error {
 	}
 	defer term.Close()
 	a.keys = StartKeys(os.Stdin)
-	a.refreshCurrent(ctx)
+	a.request(ctx, (*App).refreshCurrent)
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	a.render(term)
@@ -139,24 +144,23 @@ func (a *App) Run(ctx context.Context, out io.Writer) error {
 				return nil
 			}
 			a.render(term)
+		case result := <-a.result:
+			a.complete(ctx, result)
+			a.render(term)
 		case msg := <-a.streamCh:
 			if msg.gen != a.streamGen || !a.streamActive {
 				continue
 			}
 			if msg.ev != nil {
-				a.streamEvents = append([]*event.ChangeEvent{msg.ev}, a.streamEvents...)
-				if len(a.streamEvents) > 100 {
-					a.streamEvents = a.streamEvents[:100]
-				}
-				if len(a.streamEvents) == 1 {
-					a.streamSel = 0
-				}
+				a.addEvent(msg.ev)
 			}
 			if msg.err != nil && !errors.Is(msg.err, context.Canceled) {
 				a.setStatus("stream error: "+msg.err.Error(), true)
 				a.streamActive = false
 			}
-			a.render(term)
+			if len(a.streamCh) == 0 {
+				a.render(term)
+			}
 		case <-ticker.C:
 			a.tick++
 			a.onTick(ctx)
@@ -171,18 +175,15 @@ func (a *App) setStatus(s string, isErr bool) {
 }
 
 func (a *App) onTick(ctx context.Context) {
+	if a.busy || a.confirm != "" {
+		return
+	}
 	switch a.tab {
-	case tabOverview:
-		a.refreshOverview(ctx)
-	case tabReplay:
-		a.refreshReplayJobs(ctx)
-	case tabDLQ:
-		if a.tick%2 == 0 {
-			a.refreshDLQ(ctx)
-		}
-	case tabActions:
+	case tabOverview, tabReplay:
+		a.request(ctx, (*App).refreshCurrent)
+	case tabDLQ, tabActions:
 		if a.tick%3 == 0 {
-			a.refreshActions(ctx)
+			a.request(ctx, (*App).refreshCurrent)
 		}
 	}
 }
@@ -229,11 +230,11 @@ func (a *App) refreshOverview(ctx context.Context) {
 		a.setStatus("metrics parse: "+err.Error(), true)
 		return
 	}
-	snap := top.Aggregate(samples, time.Now(), a.prevSnap)
+	snap := top.Aggregate(samples, time.Now(), a.snap)
 	snap.HealthOK = a.client.HealthOK(cctx)
 	a.healthOK = snap.HealthOK
 	a.statusInfo = st
-	a.prevSnap = a.snap
+
 	a.snap = &snap
 }
 
@@ -379,7 +380,10 @@ func (a *App) startStream() {
 			}
 		}
 		flush()
-		if err := sc.Err(); err != nil && ctx.Err() == nil {
+		if err := sc.Err(); ctx.Err() == nil {
+			if err == nil {
+				err = io.EOF
+			}
 			select {
 			case ch <- streamMsg{gen: gen, err: err}:
 			default:
@@ -428,157 +432,147 @@ func toggleCheck(b []bool, i int) {
 	}
 }
 
-//nolint:gocyclo // single key dispatch across nine interactive tabs
+func (a *App) switchView(ctx context.Context, tab int) {
+	if a.tab == tab {
+		return
+	}
+	if a.tab == tabStream {
+		a.stopStream()
+	}
+	a.tab = tab
+	a.offset = 0
+	a.editing = false
+	a.confirm = ""
+	a.setStatus("", false)
+	if tab == tabStream && !a.streamActive {
+		a.startStream()
+	}
+	if tab == tabVerify && a.verifyResp == nil {
+		a.request(ctx, (*App).runVerify)
+		return
+	}
+	a.request(ctx, (*App).refreshCurrent)
+}
+
 func (a *App) handleKey(ctx context.Context, k Key) bool {
 	if k.Kind == "ctrl-c" {
 		return true
 	}
-	if k.Kind == "rune" && k.Rune == 'Q' {
-		return true
-	}
-	// Global tab switching with digits 1..9 when not editing a focused text field,
-	// except on form tabs where digits are allowed as input. Use Ctrl-R / 'q' always.
-	if k.Kind == "tab" && a.tab != tabRewind && a.tab != tabReplay && a.tab != tabStream {
-		a.tab = (a.tab + 1) % len(tabNames)
-		a.enterTab(ctx)
+	if k.Kind == "escape" {
+		a.editing = false
+		a.confirm = ""
+		a.dlqDetail = false
+		a.streamDetail = false
+		a.offset = 0
 		return false
 	}
-	if k.Kind == "backtab" && a.tab != tabRewind && a.tab != tabReplay && a.tab != tabStream {
-		a.tab = (a.tab - 1 + len(tabNames)) % len(tabNames)
-		a.enterTab(ctx)
+	if a.confirm != "" {
+		a.confirmKey(ctx, k)
 		return false
 	}
-	switch a.tab {
-	case tabOverview:
-		if k.Kind == "rune" {
-			switch k.Rune {
-			case 'q':
-				return true
-			case '1':
-				a.tab = tabOverview
-			case '2':
-				a.tab = tabStream
-				a.enterTab(ctx)
-			case '3':
-				a.tab = tabTape
-				a.enterTab(ctx)
-			case '4':
-				a.tab = tabRewind
-				a.enterTab(ctx)
-			case '5':
-				a.tab = tabReplay
-				a.enterTab(ctx)
-			case '6':
-				a.tab = tabVerify
-				a.enterTab(ctx)
-			case '7':
-				a.tab = tabDLQ
-				a.enterTab(ctx)
-			case '8':
-				a.tab = tabActions
-				a.enterTab(ctx)
-			case '9':
-				a.tab = tabDoctor
-				a.enterTab(ctx)
-			}
+	if a.editing {
+		a.edit(k)
+		return false
+	}
+	if k.Kind == "pageup" || k.Kind == "pagedown" {
+		delta := max(1, a.viewHeight-2)
+		if k.Kind == "pageup" {
+			delta = -delta
 		}
-	case tabStream:
-		if a.handleStreamKey(k) {
+		a.offset = max(0, a.offset+delta)
+		return false
+	}
+	if k.Kind == "left" || k.Kind == "right" {
+		delta := 1
+		if k.Kind == "left" {
+			delta = -1
+		}
+		a.switchView(ctx, cycleFocus(a.tab, delta, len(tabNames)))
+		return false
+	}
+	if k.Kind == "rune" {
+		if k.Rune == 'q' || k.Rune == 'Q' {
 			return true
 		}
-	case tabTape:
-		if k.Kind == "rune" {
-			switch k.Rune {
-			case 'q':
-				return true
-			case 'r':
-				a.refreshTape(ctx)
-			case '2', '1', '4', '5', '6', '7', '8', '9':
-				a.tab = int(k.Rune - '1')
-				a.enterTab(ctx)
-			}
+		if k.Rune >= '1' && k.Rune <= '9' {
+			a.switchView(ctx, int(k.Rune-'1'))
+			return false
 		}
+		if k.Rune == 'i' && a.field() != nil {
+			a.editing = true
+			return false
+		}
+	}
+	a.offset = 0
+	a.viewKey(ctx, k)
+	return false
+}
+
+func (a *App) field() *string {
+	switch a.tab {
+	case tabStream:
+		return &a.streamFields[a.streamFocus]
+	case tabRewind:
+		if a.rewindFocus < 4 {
+			return &a.rewindFields[a.rewindFocus]
+		}
+	case tabReplay:
+		if a.replayFocus < 5 {
+			return &a.replayFields[a.replayFocus]
+		}
+	}
+	return nil
+}
+func (a *App) edit(k Key) {
+	if k.Kind == "enter" {
+		a.editing = false
+		return
+	}
+	if k.Kind == "tab" || k.Kind == "backtab" {
+		a.editing = false
+		a.viewKey(context.Background(), k)
+		a.editing = a.field() != nil
+		return
+	}
+	if f := a.field(); f != nil {
+		*f = editField(*f, k)
+	}
+}
+
+func (a *App) viewKey(ctx context.Context, k Key) {
+	form := a.tab == tabRewind || a.tab == tabReplay || a.tab == tabStream
+	if !form && (k.Kind == "tab" || k.Kind == "backtab") {
+		delta := 1
+		if k.Kind == "backtab" {
+			delta = -1
+		}
+		a.switchView(ctx, cycleFocus(a.tab, delta, len(tabNames)))
+		return
+	}
+	if k.Kind == "ctrl-r" || k.Rune == 'r' || (k.Kind == "enter" && (a.tab == tabVerify || a.tab == tabDoctor)) {
+		switch a.tab {
+		case tabVerify:
+			a.request(ctx, (*App).runVerify)
+		case tabDoctor:
+			a.request(ctx, (*App).runDoctor)
+		default:
+			a.request(ctx, (*App).refreshCurrent)
+		}
+		return
+	}
+	switch a.tab {
+	case tabStream:
+		a.handleStreamKey(k)
 	case tabRewind:
 		a.handleRewindKey(ctx, k)
 	case tabReplay:
 		a.handleReplayKey(ctx, k)
-	case tabVerify:
-		if k.Kind == "rune" {
-			switch k.Rune {
-			case 'q':
-				return true
-			case 'r', '\r':
-				a.runVerify(ctx)
-			case '2', '1', '3', '4', '5', '7', '8', '9':
-				if k.Rune >= '1' && k.Rune <= '9' {
-					a.tab = int(k.Rune - '1')
-					a.enterTab(ctx)
-				}
-			}
-		}
-		if k.Kind == "enter" {
-			a.runVerify(ctx)
-		}
 	case tabDLQ:
 		a.handleDLQKey(ctx, k)
-	case tabActions:
-		if k.Kind == "rune" {
-			switch k.Rune {
-			case 'q':
-				return true
-			case 'r':
-				a.refreshActions(ctx)
-			default:
-				if k.Rune >= '1' && k.Rune <= '9' {
-					a.tab = int(k.Rune - '1')
-					a.enterTab(ctx)
-				}
-			}
-		}
-	case tabDoctor:
-		if k.Kind == "rune" {
-			switch k.Rune {
-			case 'q':
-				return true
-			case 'r':
-				a.runDoctor(ctx)
-			default:
-				if k.Rune >= '1' && k.Rune <= '9' {
-					a.tab = int(k.Rune - '1')
-					a.enterTab(ctx)
-				}
-			}
-		}
-		if k.Kind == "enter" {
-			a.runDoctor(ctx)
-		}
 	}
-	return false
 }
 
-func (a *App) enterTab(ctx context.Context) {
-	switch a.tab {
-	case tabStream:
-		if !a.streamActive {
-			a.startStream()
-		}
-	case tabTape:
-		a.refreshTape(ctx)
-	case tabReplay:
-		a.refreshReplayJobs(ctx)
-	case tabVerify:
-		if a.verifyResp == nil {
-			a.runVerify(ctx)
-		}
-	case tabDLQ:
-		a.refreshDLQ(ctx)
-	case tabActions:
-		a.refreshActions(ctx)
-	}
-	a.refreshCurrent(ctx)
-}
-
-func (a *App) handleStreamKey(k Key) bool {
+func (a *App) handleStreamKey(k Key) {
 	switch {
 	case k.Kind == "tab":
 		a.streamFocus = cycleFocus(a.streamFocus, 1, 2)
@@ -606,17 +600,7 @@ func (a *App) handleStreamKey(k Key) bool {
 		}
 	case k.Kind == "enter":
 		a.streamDetail = !a.streamDetail
-	case k.Kind == "backspace":
-		a.streamFields[a.streamFocus] = editField(a.streamFields[a.streamFocus], k)
-	case k.Kind == "rune" && k.Rune == 'q':
-		a.stopStream()
-		return true
-	default:
-		if k.Kind == "rune" {
-			a.streamFields[a.streamFocus] = editField(a.streamFields[a.streamFocus], k)
-		}
 	}
-	return false
 }
 
 func (a *App) handleRewindKey(ctx context.Context, k Key) {
@@ -627,32 +611,22 @@ func (a *App) handleRewindKey(ctx context.Context, k Key) {
 	case "backtab":
 		a.rewindFocus = cycleFocus(a.rewindFocus, -1, total)
 	case "enter":
-		a.doRewindPreview(ctx, "jsonl")
+		a.request(ctx, func(b *App, c context.Context) { b.doRewindPreview(c, "jsonl") })
 	case "ctrl-s":
-		a.doRewindPreview(ctx, "sql")
+		a.request(ctx, func(b *App, c context.Context) { b.doRewindPreview(c, "sql") })
 	case "ctrl-a":
-		a.doRewindApply(ctx)
+		action := "Upsert"
+		if a.rewindChecks[1] {
+			action = "Upsert + delete"
+		}
+		a.ask(action + " " + a.rewindFields[0] + " at " + a.rewindFields[1] + "?")
 	case "down":
 		a.rewindFocus = cycleFocus(a.rewindFocus, 1, total)
 	case "up":
 		a.rewindFocus = cycleFocus(a.rewindFocus, -1, total)
 	case "rune":
-		if k.Rune == 'q' {
-			a.setStatus("press Ctrl-C to quit (or Esc not implemented in form)", false)
-			return
-		}
-		if a.rewindFocus < 4 {
-			a.rewindFields[a.rewindFocus] = editField(a.rewindFields[a.rewindFocus], k)
-		} else if k.Rune == ' ' {
+		if k.Rune == ' ' && a.rewindFocus >= 4 {
 			toggleCheck(a.rewindChecks, a.rewindFocus-4)
-		}
-	case "space":
-		if a.rewindFocus >= 4 {
-			toggleCheck(a.rewindChecks, a.rewindFocus-4)
-		}
-	case "backspace":
-		if a.rewindFocus < 4 {
-			a.rewindFields[a.rewindFocus] = editField(a.rewindFields[a.rewindFocus], k)
 		}
 	}
 }
@@ -726,7 +700,7 @@ func (a *App) handleReplayKey(ctx context.Context, k Key) {
 	case "backtab":
 		a.replayFocus = cycleFocus(a.replayFocus, -1, total)
 	case "enter":
-		a.submitReplay(ctx)
+		a.request(ctx, (*App).submitReplay)
 	case "rune":
 		if k.Rune == 'j' {
 			if a.replaySel < len(a.replayJobs)-1 {
@@ -741,26 +715,18 @@ func (a *App) handleReplayKey(ctx context.Context, k Key) {
 			return
 		}
 		if k.Rune == 'c' {
-			a.cancelSelectedReplay(ctx)
+			if a.replaySel < len(a.replayJobs) {
+				a.ask("Cancel replay " + a.replayJobs[a.replaySel].ID + "?")
+			}
 			return
 		}
-		if a.replayFocus < 5 {
-			a.replayFields[a.replayFocus] = editField(a.replayFields[a.replayFocus], k)
-		} else if k.Rune == ' ' {
-			toggleCheck(a.replayChecks, a.replayFocus-5)
-		}
-	case "space":
-		if a.replayFocus >= 5 {
+		if k.Rune == ' ' && a.replayFocus >= 5 {
 			toggleCheck(a.replayChecks, a.replayFocus-5)
 		}
 	case "down":
 		a.replayFocus = cycleFocus(a.replayFocus, 1, total)
 	case "up":
 		a.replayFocus = cycleFocus(a.replayFocus, -1, total)
-	case "backspace":
-		if a.replayFocus < 5 {
-			a.replayFields[a.replayFocus] = editField(a.replayFields[a.replayFocus], k)
-		}
 	}
 }
 
@@ -813,54 +779,25 @@ func (a *App) cancelSelectedReplay(ctx context.Context) {
 }
 
 func (a *App) handleDLQKey(ctx context.Context, k Key) {
-	if k.Kind == "rune" {
-		switch k.Rune {
-		case 'j':
-			if a.dlqSel < len(a.dlqEntries)-1 {
-				a.dlqSel++
-				a.dlqConfirm = false
-				a.dlqDetail = false
-			}
-			return
-		case 'k':
-			if a.dlqSel > 0 {
-				a.dlqSel--
-				a.dlqConfirm = false
-				a.dlqDetail = false
-			}
-			return
-		case 'r':
-			a.refreshDLQ(ctx)
-			return
-		case 't':
-			if a.dlqTarget == "primary" {
-				a.dlqTarget = "actions"
-			} else {
-				a.dlqTarget = "primary"
-			}
-			a.setStatus("DLQ replay target: "+a.dlqTarget, false)
-			return
-		case 'p':
-			a.replaySelectedDLQ(ctx)
-			return
-		case 'd':
-			a.deleteSelectedDLQ(ctx)
-			return
-		case 'q':
-			return
-		default:
-			if k.Rune >= '1' && k.Rune <= '9' {
-				a.tab = int(k.Rune - '1')
-				a.enterTab(ctx)
-				return
-			}
-		}
-	}
-	if k.Kind == "enter" {
+	switch {
+	case k.Kind == "up" || k.Rune == 'k':
+		a.dlqSel = max(0, a.dlqSel-1)
+	case k.Kind == "down" || k.Rune == 'j':
+		a.dlqSel = max(0, min(len(a.dlqEntries)-1, a.dlqSel+1))
+	case k.Kind == "enter":
 		a.dlqDetail = !a.dlqDetail
+	case k.Rune == 't':
+		if a.dlqTarget == "primary" {
+			a.dlqTarget = "actions"
+		} else {
+			a.dlqTarget = "primary"
+		}
+	case k.Rune == 'p':
+		a.request(ctx, (*App).replaySelectedDLQ)
+	case k.Rune == 'd' && a.selectedDLQID() != "":
+		a.ask("Delete " + a.selectedDLQID() + "?")
 	}
 }
-
 func (a *App) selectedDLQID() string {
 	if len(a.dlqEntries) == 0 || a.dlqSel >= len(a.dlqEntries) {
 		return ""
@@ -882,7 +819,7 @@ func (a *App) replaySelectedDLQ(ctx context.Context) {
 		return
 	}
 	a.setStatus("DLQ entry replayed to "+a.dlqTarget, false)
-	a.dlqConfirm = false
+
 	a.refreshDLQ(ctx)
 }
 
@@ -892,12 +829,6 @@ func (a *App) deleteSelectedDLQ(ctx context.Context) {
 		a.setStatus("DLQ: no entry selected", true)
 		return
 	}
-	if !a.dlqConfirm {
-		a.dlqConfirm = true
-		a.setStatus("press d again to delete DLQ entry "+id[:min(8, len(id))], true)
-		return
-	}
-	a.dlqConfirm = false
 	cctx, cancel := timeoutCtx(ctx)
 	defer cancel()
 	if err := a.client.DLQDelete(cctx, id); err != nil {
@@ -909,92 +840,69 @@ func (a *App) deleteSelectedDLQ(ctx context.Context) {
 	a.refreshDLQ(ctx)
 }
 
-//nolint:gocyclo // tab renderers for nine views
 func (a *App) render(term *Terminal) {
-	_, h := term.Size()
-	lines := make([]string, 0, h)
-	health := "DOWN"
-	if a.healthOK {
-		health = "OK"
-	}
-	lines = append(lines, fmt.Sprintf("KAPTANTO TUI  %s  health=%s  [%d/%d %s]", a.client.BaseURL(), health, a.tab+1, len(tabNames), tabNames[a.tab]))
-	var tabs strings.Builder
-	for i, n := range tabNames {
-		if i == a.tab {
-			fmt.Fprintf(&tabs, "[%d %s] ", i+1, n)
-		} else {
-			fmt.Fprintf(&tabs, " %d %s  ", i+1, n)
+	w, h := term.Size()
+	a.viewHeight = max(1, h-4)
+	views := []func() ([]string, string){a.renderOverview, a.renderStream, a.renderTape, a.renderRewind, a.renderReplay, a.renderVerify, a.renderDLQ, a.renderActions, a.renderDoctor}
+	body, hints := views[a.tab]()
+	f := Frame{Title: tabNames[a.tab], Endpoint: a.client.BaseURL(), Navigation: tabNames, Active: a.tab, Status: a.status, Failed: a.statusErr, Body: body, Hints: hints, Offset: a.offset}
+	a.overviewContext(&f, w)
+	for i, row := range body {
+		if row == "Selected event JSON:" || row == "Selected DLQ entry:" || row == "Output:" || row == "Replay jobs:" {
+			f.Body = body[:i]
+			f.Detail = body[i:]
+			f.Inspect = a.streamDetail && a.tab == tabStream || a.dlqDetail && a.tab == tabDLQ
+			if w >= 120 && (a.tab == tabRewind || a.tab == tabReplay) {
+				f.Inspect = true
+			}
+			if w < 120 && !f.Inspect && (a.tab == tabRewind || a.tab == tabReplay) {
+				f.Body = body
+				f.Detail = nil
+			}
+			break
 		}
 	}
-	lines = append(lines, strings.TrimRight(tabs.String(), " "))
-	var body []string
-	var hints string
-	switch a.tab {
-	case tabOverview:
-		body, hints = a.renderOverview()
-	case tabStream:
-		body, hints = a.renderStream()
-	case tabTape:
-		body, hints = a.renderTape()
-	case tabRewind:
-		body, hints = a.renderRewind()
-	case tabReplay:
-		body, hints = a.renderReplay()
-	case tabVerify:
-		body, hints = a.renderVerify()
-	case tabDLQ:
-		body, hints = a.renderDLQ()
-	case tabActions:
-		body, _ = a.renderActions()
-		hints = "r refresh · 1-9 tabs · q/Ctrl-C quit"
-	case tabDoctor:
-		body, hints = a.renderDoctor()
+	if a.busy && f.Status == "" {
+		f.Status = "Working…"
 	}
-	maxBody := h - 4
-	if maxBody < 1 {
-		maxBody = 1
+	if f.Status == "" {
+		f.Status = "← → views   1–9 jump   PgUp/PgDn scroll   q quit"
 	}
-	for i := 0; i < maxBody && i < len(body); i++ {
-		lines = append(lines, body[i])
+	if a.editing {
+		f.Status = "Editing"
+		f.Hints = "Type text   Tab next   Enter / Esc finish"
 	}
-	for len(lines) < h-1 {
-		lines = append(lines, "")
+	if a.confirm != "" {
+		f.Status = a.confirm
+		f.Failed = true
+		f.Hints = "y confirm   Esc cancel"
 	}
-	statusLine := " " + a.status
-	if a.statusErr && a.status != "" {
-		statusLine = " ! " + a.status
-	}
-	lines = append(lines[:min(len(lines), h-1)], hints, suffixStatus(statusLine))
-	term.Render(lines)
+	a.offset = term.Draw(f)
 }
 
-func suffixStatus(s string) string { return s }
+func (a *App) overviewContext(f *Frame, w int) {
+	if a.statusInfo != nil && a.tab == tabOverview {
+		info := a.statusInfo
+		health := "Healthy"
+		if !a.healthOK {
+			health = "Health probe failed"
+			f.Failed = true
+		}
+		f.Status = fmt.Sprintf("%s   %v → %v   Retention %v", health, info["source_type"], info["output"], info["retention"])
+		if a.statusErr {
+			f.Status = a.status
+		}
+		if w >= 120 {
+			f.Detail = []string{"▸ Pipeline", fmt.Sprintf("  Source          %v", info["source_type"]), fmt.Sprintf("  Primary output  %v", info["output"]), fmt.Sprintf("  Retention       %v", info["retention"]), fmt.Sprintf("  Hash chain      %v", info["hash_chain"]), fmt.Sprintf("  Active replays  %v", info["active_replays"])}
+			if !a.statusErr {
+				f.Status = health
+			}
+		}
+	}
+}
 
 func (a *App) renderOverview() ([]string, string) {
-	out := []string{}
-	if a.snap == nil {
-		return []string{"loading overview…"}, "r refresh · 1-9 tabs · q/Ctrl-C quit"
-	}
-	s := a.snap
-	out = append(out, fmt.Sprintf("events delivered: %.0f (%.1f/s)   captured: %.0f   errors: %.0f   dlq depth: %.0f",
-		s.EventsTotal, s.EventsPerSec, s.CapturedTotal, sumMap(s.Errors), s.DLQDepth))
-	out = append(out, fmt.Sprintf("action pending: %.0f   emitted: %.0f   mcp waits active: %.0f   total calls: %.0f",
-		s.ActionPending, s.ActionEmitted, s.MCPWaitActive, s.MCPWaitCalls))
-	if a.statusInfo != nil {
-		out = append(out, fmt.Sprintf("output=%v source=%v retention=%v hash_chain=%v active_replays=%v",
-			a.statusInfo["output"], a.statusInfo["source_type"], a.statusInfo["retention"], a.statusInfo["hash_chain"], a.statusInfo["active_replays"]))
-	}
-	out = append(out, "", "Tables (delivered):")
-	out = append(out, mapLines(s.Tables, 8)...)
-	out = append(out, "", "Consumer lag:")
-	out = append(out, mapLines(s.ConsumerLag, 6)...)
-	out = append(out, "", "Source lag bytes:")
-	out = append(out, mapLines(s.SourceLag, 4)...)
-	if len(s.Errors) > 0 {
-		out = append(out, "", "Errors:")
-		out = append(out, mapLines(s.Errors, 4)...)
-	}
-	return out, "r refresh · 1-9 tabs · q/Ctrl-C quit"
+	return overview(a.snap), "r refresh   2 live events   7 dead letters   9 doctor   q quit"
 }
 
 func sumMap(m map[string]float64) float64 {
@@ -1024,7 +932,7 @@ func mapLines(m map[string]float64, limit int) []string {
 		if name == "" {
 			name = "(unlabeled)"
 		}
-		out = append(out, fmt.Sprintf("  %-34s %.0f", name, m[k]))
+		out = append(out, fmt.Sprintf("  %s %10.0f", Cell(name, 34), m[k]))
 	}
 	return out
 }
@@ -1043,19 +951,12 @@ func (a *App) renderStream() ([]string, string) {
 	if a.streamActive {
 		state = "LIVE"
 	}
-	f0, f1 := "", ""
-	if a.streamActive || true {
-		f0, f1 = a.streamFields[0], a.streamFields[1]
-	}
-	out = append(out, fmt.Sprintf("Stream: %s  (P start/stop  C clear  up/down select  Enter detail)", state))
-	out = append(out, fmt.Sprintf("Consumer: %s%s   Tables: %s%s", f0, focusMark(a.streamFocus == 0), f1, focusMark(a.streamFocus == 1)))
-	out = append(out, fmt.Sprintf("Events received: %d (last 100 kept)", len(a.streamEvents)))
-	out = append(out, "")
+	out = append(out, fmt.Sprintf("▸ %s   %d events", state, len(a.streamEvents)), fmt.Sprintf("Consumer: %s%s   Tables: %s%s", a.streamFields[0], focusMark(a.streamFocus == 0), a.streamFields[1], focusMark(a.streamFocus == 1)), "  TIME     OP     TABLE                KEY                          ROW")
 	if len(a.streamEvents) == 0 {
 		out = append(out, "  (no events yet)")
 	} else {
 		start := 0
-		maxRows := 12
+		maxRows := max(1, a.viewHeight-3)
 		if a.streamSel >= maxRows {
 			start = a.streamSel - maxRows + 1
 		}
@@ -1075,13 +976,13 @@ func (a *App) renderStream() ([]string, string) {
 			out = append(out, fmt.Sprintf("%s %s %-6s %-20s %-28s %s", sel,
 				ev.Timestamp.Local().Format("15:04:05"), ev.Operation, tuiQualifiedTable(ev), key, truncate(row, 50)))
 		}
-		if a.streamDetail && a.streamSel < len(a.streamEvents) {
+		if a.streamSel < len(a.streamEvents) {
 			out = append(out, "", "Selected event JSON:")
 			b, _ := json.MarshalIndent(a.streamEvents[a.streamSel], "", "  ")
 			out = append(out, strings.Split(string(b), "\n")...)
 		}
 	}
-	return out, "Tab field · P start/stop · C clear · ↑↓ select · Enter detail · Ctrl-C quit"
+	return out, "i edit   Tab field   P start/stop   C clear   ↑↓ select   Enter inspect"
 }
 
 func tuiQualifiedTable(ev *event.ChangeEvent) string {
@@ -1099,11 +1000,7 @@ func focusMark(f bool) string {
 }
 
 func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n-1]) + "…"
+	return strings.TrimRight(Cell(s, n), " ")
 }
 
 func (a *App) renderTape() ([]string, string) {
@@ -1158,7 +1055,7 @@ func (a *App) renderRewind() ([]string, string) {
 	}
 	out = append(out, "", "Output:")
 	out = append(out, strings.Split(a.rewindOut, "\n")...)
-	return out, "Tab/↑↓ field · Enter preview JSONL · Ctrl-S SQL · Ctrl-A apply · space toggle · Ctrl-C quit"
+	return out, "i edit   Tab field   Space toggle   Enter preview   Ctrl-S SQL   Ctrl-A apply"
 }
 
 func (a *App) renderReplay() ([]string, string) {
@@ -1183,7 +1080,7 @@ func (a *App) renderReplay() ([]string, string) {
 		}
 		out = append(out, fmt.Sprintf("%s %s %s", mark, box, c))
 	}
-	out = append(out, "", "Replay jobs (j/k select, c cancel selected):")
+	out = append(out, "", "Replay jobs:")
 	if len(a.replayJobs) == 0 {
 		out = append(out, "  (no replay jobs)")
 	}
@@ -1195,7 +1092,7 @@ func (a *App) renderReplay() ([]string, string) {
 		out = append(out, fmt.Sprintf("%s %s %-9s target=%-16s scanned=%d matched=%d delivered=%d err=%d %s",
 			mark, j.ID[:min(8, len(j.ID))], j.Status, j.Request.Target, j.Scanned, j.Matched, j.Delivered, j.Errors, truncate(j.Error, 40)))
 	}
-	return out, "Tab field · Enter submit · space toggle · j/k select job · c cancel · Ctrl-C quit"
+	return out, "i edit   Tab field   Space toggle   Enter submit   j/k job   c cancel"
 }
 
 func (a *App) renderVerify() ([]string, string) {
@@ -1226,13 +1123,13 @@ func (a *App) renderVerify() ([]string, string) {
 }
 
 func (a *App) renderDLQ() ([]string, string) {
-	out := []string{fmt.Sprintf("Dead-letter queue — entries: %d   target: %s (t toggles primary/actions)", len(a.dlqEntries), a.dlqTarget)}
+	out := []string{fmt.Sprintf("▸ %d parked   Replay target: %s", len(a.dlqEntries), a.dlqTarget)}
 	if len(a.dlqEntries) == 0 {
 		out = append(out, "  (DLQ is empty or unavailable)")
 	} else {
 		out = append(out, fmt.Sprintf("%1s %-10s %-26s %-18s %-8s %s", "", "ID", "CONSUMER", "TABLE", "ATTEMPTS", "REASON"))
 		start := 0
-		maxRows := 10
+		maxRows := max(1, a.viewHeight-2)
 		if a.dlqSel >= maxRows {
 			start = a.dlqSel - maxRows + 1
 		}
@@ -1249,13 +1146,13 @@ func (a *App) renderDLQ() ([]string, string) {
 			attempts := fmt.Sprintf("%v", e["attempts"])
 			out = append(out, fmt.Sprintf("%s %-10s %-26s %-18s %-8s %s", mark, truncate(id, 10), truncate(consumer, 26), truncate(table, 18), attempts, truncate(reason, 40)))
 		}
-		if a.dlqDetail && a.dlqSel < len(a.dlqEntries) {
+		if a.dlqSel < len(a.dlqEntries) {
 			out = append(out, "", "Selected DLQ entry:")
 			b, _ := json.MarshalIndent(a.dlqEntries[a.dlqSel], "", "  ")
 			out = append(out, strings.Split(string(b), "\n")...)
 		}
 	}
-	hints := "j/k select · Enter detail · p replay · d delete (twice) · t target · r refresh · 1-9 tabs · q/Ctrl-C quit"
+	hints := "↑↓ select   Enter inspect   p replay   d delete   t target   r refresh"
 	return out, hints
 }
 

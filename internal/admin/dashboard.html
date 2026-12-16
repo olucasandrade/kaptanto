@@ -1,1177 +1,875 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#050505">
-<title>Kaptanto — Operations Dashboard</title>
-<style>
-:root{
-  --bg:#050505; --bg-2:#080c0e; --panel:#0c1114; --panel-2:#0f161a; --line:#1e2a30; --line-2:#28383f;
-  --text:#e8f5f1; --muted:#8da1a8; --muted-2:#64767d; --accent:#00e599; --accent-2:#00b377;
-  --accent-soft:rgba(0,229,153,.10); --blue:#5ab0ff; --amber:#ffbf5b; --red:#ff6b6b; --purple:#b49cff;
-  --sans:"IBM Plex Sans",Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --radius:10px; --shadow:0 18px 45px rgba(0,0,0,.32);
-}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-a{color:var(--accent)}
-code,pre{font-family:var(--mono)}
-.hidden{display:none!important}
-.muted{color:var(--muted)}
-.mono{font-family:var(--mono)}
-.accent{color:var(--accent)}
-.small{font-size:12px}
-h1,h2,h3,h4{margin:0;font-weight:600;letter-spacing:-.015em}
-h1{font-size:22px}
-h2{font-size:17px}
-h3{font-size:14px}
-p{margin:0}
-img{max-width:100%}
-
-/* login */
-.login-screen{min-height:100vh;display:grid;place-items:center;padding:28px;position:relative;overflow:hidden;
-  background:radial-gradient(700px 420px at 20% 0%,rgba(0,229,153,.10),transparent 60%),radial-gradient(700px 420px at 90% 100%,rgba(90,176,255,.06),transparent 55%),#050505}
-.login-screen:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(70% 70% at 50% 40%,#000,transparent);pointer-events:none}
-.login-card{width:min(440px,100%);background:linear-gradient(180deg,#0c1215,#080c0e);border:1px solid var(--line);border-radius:16px;padding:30px;box-shadow:var(--shadow);position:relative;z-index:1}
-.login-brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
-.login-brand img{width:42px;height:42px;border-radius:10px;object-fit:cover;border:1px solid var(--line-2);background:#0a0e10}
-.login-brand strong{font-size:17px;letter-spacing:.02em}
-.login-brand small{display:block;color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
-.login-card h1{font-size:23px;margin-bottom:8px}
-.login-sub{color:var(--muted);line-height:1.55;margin-bottom:22px}
-.field{display:flex;flex-direction:column;gap:6px;min-width:0}
-.field label{font-size:11px;font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.field input,.field select,.field textarea{width:100%;background:#060a0c;border:1px solid var(--line-2);border-radius:8px;padding:10px 12px;outline:none;transition:border-color .15s,box-shadow .15s}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,229,153,.10)}
-.token-wrap{display:flex;gap:8px}
-.token-wrap input{flex:1}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line-2);background:#10181c;border-radius:8px;padding:9px 13px;color:var(--text);font-weight:500;transition:background .15s,border-color .15s,color .15s,opacity .15s;white-space:nowrap}
-.btn:hover{border-color:#3a5059;background:#142027}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#02100b;font-weight:600}
-.btn.primary:hover{background:#1af0aa;border-color:#1af0aa}
-.btn.danger{background:rgba(255,107,107,.08);border-color:rgba(255,107,107,.45);color:#ffb3b3}
-.btn.danger:hover{background:rgba(255,107,107,.15);border-color:var(--red)}
-.btn.ghost{background:transparent}
-.btn.sm{padding:5px 9px;font-size:12px;border-radius:6px}
-.btn.full{width:100%;padding:11px}
-.login-error{background:rgba(255,107,107,.08);border:1px solid rgba(255,107,107,.35);color:#ffb3b3;border-radius:8px;padding:10px 12px;margin-top:12px;font-size:13px}
-.login-hint{color:var(--muted-2);font-size:12px;line-height:1.55;margin-top:16px}
-.login-hint code{color:var(--muted)}
-.login-meta{display:flex;justify-content:space-between;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);font-family:var(--mono);font-size:10px;color:var(--muted-2);text-transform:uppercase;letter-spacing:.08em}
-.login-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-/* shell */
-.app{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
-.sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:linear-gradient(180deg,#080c0e,#06090b);border-right:1px solid var(--line);padding:18px 14px;z-index:20}
-.side-brand{display:flex;align-items:center;gap:10px;padding:2px 6px 20px;border-bottom:1px solid var(--line);margin-bottom:16px}
-.side-brand img{width:34px;height:34px;border-radius:8px;object-fit:cover;border:1px solid var(--line-2)}
-.side-brand strong{font-size:15px;letter-spacing:.02em;display:block}
-.side-brand small{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.14em}
-.sidebar nav{display:flex;flex-direction:column;gap:3px;overflow-y:auto;flex:1;padding-bottom:12px}
-.nav-label{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-2);padding:14px 10px 5px}
-.nav-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:7px;padding:8px 10px;color:var(--muted);font-size:13px;transition:background .12s,color .12s,border-color .12s}
-.nav-item:hover{color:var(--text);background:#0d1418}
-.nav-item.active{color:var(--accent);background:var(--accent-soft);border-color:rgba(0,229,153,.22)}
-.nav-item svg{width:16px;height:16px;flex:0 0 auto;opacity:.85}
-.nav-badge{margin-left:auto;font-family:var(--mono);font-size:10px;min-width:19px;text-align:center;padding:1px 5px;border-radius:20px;background:#172126;color:var(--muted);border:1px solid var(--line-2)}
-.nav-badge.warn{background:rgba(255,191,91,.10);color:var(--amber);border-color:rgba(255,191,91,.35)}
-.side-footer{border-top:1px solid var(--line);padding-top:13px;display:flex;flex-direction:column;gap:10px}
-.conn-card{display:flex;align-items:flex-start;gap:8px;background:#0b1114;border:1px solid var(--line);border-radius:8px;padding:9px 10px}
-.conn-card strong{display:block;font-size:12px}
-.conn-card small{display:block;font-family:var(--mono);font-size:10px;color:var(--muted-2);margin-top:2px;word-break:break-all}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted-2);flex:0 0 auto;margin-top:4px;box-shadow:0 0 0 3px rgba(141,161,168,.08)}
-.dot.ok{background:var(--accent);box-shadow:0 0 0 3px rgba(0,229,153,.12),0 0 12px rgba(0,229,153,.45)}
-.dot.warn{background:var(--amber);box-shadow:0 0 0 3px rgba(255,191,91,.12)}
-.dot.err{background:var(--red);box-shadow:0 0 0 3px rgba(255,107,107,.12)}
-.endpoint-line{display:flex;gap:7px;align-items:center;font-size:10px;color:var(--muted-2);font-family:var(--mono);padding:0 2px}
-.endpoint-line code{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-footer .btn{font-size:12px;padding:7px}
-
-.main{min-width:0;display:flex;flex-direction:column}
-.topbar{position:sticky;top:0;z-index:15;display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:20px 26px 16px;border-bottom:1px solid var(--line);background:rgba(5,5,5,.88);backdrop-filter:blur(10px)}
-.topbar h1{font-size:21px}
-.page-subtitle{color:var(--muted);font-size:12px;margin-top:4px;max-width:680px;line-height:1.5}
-.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.live-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-2);border-radius:30px;padding:5px 10px;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.03em}
-.live-pill .pulse{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,229,153,.35)}50%{box-shadow:0 0 0 5px rgba(0,229,153,0)}}
-.page{padding:22px 26px 56px;max-width:1560px;width:100%;margin:0 auto}
-.page-section{display:none}
-.page-section.active{display:block}
-.grid-2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:16px}
-.grid-2.equal{grid-template-columns:repeat(2,minmax(0,1fr))}
-.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
-.panel{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);min-height:48px}
-.panel-head h3{font-size:12px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-.panel-head .right{display:flex;gap:7px;align-items:center}
-.panel-body{padding:16px}
-.panel-body.tight{padding:0}
-.panel-foot{padding:10px 16px;border-top:1px solid var(--line);color:var(--muted-2);font-size:11px}
-.status-banner{display:flex;gap:14px;align-items:flex-start;border:1px solid rgba(0,229,153,.20);background:linear-gradient(90deg,rgba(0,229,153,.08),rgba(0,229,153,.015));border-radius:12px;padding:17px 18px}
-.status-banner.warn{border-color:rgba(255,191,91,.28);background:linear-gradient(90deg,rgba(255,191,91,.09),rgba(255,191,91,.015))}
-.status-banner.err{border-color:rgba(255,107,107,.30);background:linear-gradient(90deg,rgba(255,107,107,.09),rgba(255,107,107,.015))}
-.status-icon{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);border:1px solid rgba(0,229,153,.3);flex:0 0 auto;font-size:16px;font-weight:700}
-.status-banner.warn .status-icon{background:rgba(255,191,91,.1);color:var(--amber);border-color:rgba(255,191,91,.3)}
-.status-banner.err .status-icon{background:rgba(255,107,107,.1);color:var(--red);border-color:rgba(255,107,107,.3)}
-.status-copy h2{font-size:15px;margin-bottom:4px}
-.status-copy p{color:var(--muted);font-size:12px;line-height:1.6;max-width:960px}
-.status-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
-.tag{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;color:var(--muted);border:1px solid var(--line-2);background:#0a1013;border-radius:5px;padding:2px 7px}
-.tag.ok{color:var(--accent);border-color:rgba(0,229,153,.28)}
-.tag.warn{color:var(--amber);border-color:rgba(255,191,91,.3)}
-.tag.err{color:var(--red);border-color:rgba(255,107,107,.3)}
-.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
-.metric{position:relative;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:10px;padding:14px 15px;min-height:98px;overflow:hidden}
-.metric:before{content:"";position:absolute;left:0;top:0;height:2px;width:38%;background:var(--accent);opacity:.55}
-.metric .m-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
-.metric .m-value{font-size:25px;font-weight:600;letter-spacing:-.03em;margin-top:8px;line-height:1.05}
-.metric .m-sub{font-size:11px;color:var(--muted-2);margin-top:5px}
-.metric.warn:before{background:var(--amber)} .metric.err:before{background:var(--red)}
-.metric.warn .m-value{color:var(--amber)} .metric.err .m-value{color:var(--red)}
-.metric.ok .m-value{color:var(--text)}
-.chart-wrap{padding:12px 14px 8px}
-canvas{display:block;width:100%;height:170px}
-.chart-legend{display:flex;justify-content:space-between;color:var(--muted-2);font-family:var(--mono);font-size:10px;padding:0 2px 4px}
-.topology{padding:14px;display:flex;flex-direction:column;gap:10px}
-.topo-row{display:flex;align-items:stretch;gap:9px}
-.topo-card{flex:1;border:1px solid var(--line);background:#0a1013;border-radius:8px;padding:11px 12px;min-width:0}
-.topo-card .k{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted-2)}
-.topo-card .v{font-size:13px;font-weight:600;margin-top:4px;line-height:1.3;overflow-wrap:anywhere}
-.topo-card .s{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4}
-.topo-arrow{display:grid;place-items:center;color:var(--muted-2);font-family:var(--mono);font-size:14px;flex:0 0 18px}
-.topo-core{border-color:rgba(0,229,153,.25);background:linear-gradient(180deg,rgba(0,229,153,.07),#0a1013)}
-.table-wrap{overflow:auto;max-height:390px}
-.table-wrap.tall{max-height:520px}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
-th{position:sticky;top:0;z-index:1;background:#0d1418;color:var(--muted);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:500;white-space:nowrap}
-td.num{text-align:right;font-family:var(--mono)}
-tr.rowlink{cursor:pointer}
-tr.rowlink:hover td{background:#0e171b}
-tr.selected td{background:rgba(0,229,153,.06)}
-.empty{padding:28px 16px;text-align:center;color:var(--muted-2);font-size:12px}
-.empty strong{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}
-.badge{display:inline-flex;align-items:center;gap:4px;border-radius:20px;padding:2px 7px;font-family:var(--mono);font-size:10px;border:1px solid var(--line-2);color:var(--muted);background:#0a1013;white-space:nowrap}
-.badge.ok{color:var(--accent);border-color:rgba(0,229,153,.30);background:rgba(0,229,153,.06)}
-.badge.warn{color:var(--amber);border-color:rgba(255,191,91,.30);background:rgba(255,191,91,.06)}
-.badge.err{color:var(--red);border-color:rgba(255,107,107,.30);background:rgba(255,107,107,.06)}
-.badge.info{color:var(--blue);border-color:rgba(90,176,255,.30);background:rgba(90,176,255,.06)}
-.badge.neutral{color:var(--muted)}
-.toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
-.toolbar .field{flex:1 1 150px;max-width:250px}
-.toolbar .actions{display:flex;gap:8px;align-items:center;margin-left:auto}
-.toolbar .actions .btn{height:37px}
-.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.form-grid .wide{grid-column:1/-1}
-.form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.check{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;user-select:none}
-.check input{accent-color:var(--accent)}
-.result{margin-top:14px;border:1px solid var(--line);border-radius:8px;background:#060a0c;overflow:hidden}
-.result-head{display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-bottom:1px solid var(--line);color:var(--muted);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em}
-.result pre{margin:0;padding:11px;max-height:380px;overflow:auto;font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#c8ddd7}
-.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px}
-.kv .item{background:#0a1013;border:1px solid var(--line);border-radius:7px;padding:9px 10px;min-width:0}
-.kv .item .k{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted-2)}
-.kv .item .v{font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,.85fr);gap:16px;margin-top:14px}
-.inspector pre{margin:0;padding:13px;max-height:520px;overflow:auto;font-size:11.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:#c8ddd7}
-.event-table{max-height:520px}
-.event-table td{vertical-align:top}
-.ev-summary{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-family:var(--mono);font-size:11px}
-.op{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
-.op-insert{color:var(--accent)} .op-update{color:var(--blue)} .op-delete{color:var(--red)} .op-read{color:var(--purple)} .op-control{color:var(--muted)}
-.stream-state{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.stream-state.live{color:var(--accent)}
-.stream-state.live:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
-.stream-state.stopped:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted-2)}
-.alert-list{display:flex;flex-direction:column;gap:8px;padding:14px}
-.alert-item{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:7px;padding:9px 10px;background:#0a1013}
-.alert-item .dot{margin-top:5px}
-.alert-item strong{display:block;font-size:12px;font-weight:500}
-.alert-item small{display:block;color:var(--muted);font-size:11px;margin-top:2px;line-height:1.4}
-.codeblock{background:#060a0c;border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-family:var(--mono);font-size:11px;color:#c8ddd7;white-space:pre-wrap;word-break:break-word}
-.copy{background:none;border:none;color:var(--muted);font-family:var(--mono);font-size:10px;padding:2px 4px}
-.copy:hover{color:var(--accent)}
-.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100;backdrop-filter:blur(4px)}
-.modal{width:min(560px,100%);background:linear-gradient(180deg,#0d1418,#080c0e);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
-.modal-head{padding:15px 17px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-.modal-head h3{font-size:14px}
-.modal-body{padding:16px 17px;color:var(--muted);font-size:13px;line-height:1.6}
-.modal-body strong{color:var(--text);font-weight:500}
-.modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}
-.modal-close{background:none;border:none;color:var(--muted);font-size:18px;line-height:1;padding:2px 5px}
-.toasts{position:fixed;right:18px;bottom:18px;z-index:120;display:flex;flex-direction:column;gap:8px;max-width:380px}
-.toast{border:1px solid var(--line-2);background:#0d1418;border-radius:8px;padding:10px 12px;box-shadow:var(--shadow);font-size:12px;color:var(--text);display:flex;gap:8px;align-items:flex-start;animation:slidein .18s ease-out}
-.toast.ok{border-color:rgba(0,229,153,.35)} .toast.err{border-color:rgba(255,107,107,.4)} .toast.warn{border-color:rgba(255,191,91,.35)}
-.toast .dot{margin-top:5px}
-@keyframes slidein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:-2px}
-@keyframes spin{to{transform:rotate(360deg)}}
-.actions-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;padding:14px}
-.action-card{border:1px solid var(--line);border-radius:8px;background:#0a1013;padding:12px 13px}
-.action-card .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.action-card .name{font-weight:600;font-size:13px}
-.action-card .type{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px}
-.action-card .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
-.action-card .desc{color:var(--muted);font-size:11px;margin-top:8px;line-height:1.5}
-.doctor-grid{display:flex;flex-direction:column;gap:8px;padding:14px}
-.doctor-item{border:1px solid var(--line);border-radius:8px;background:#0a1013;padding:10px 12px;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}
-.doctor-item .status{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding-top:2px}
-.doctor-item.pass .status{color:var(--accent)} .doctor-item.warn .status{color:var(--amber)} .doctor-item.fail .status{color:var(--red)}
-.doctor-item .msg{font-size:12px;line-height:1.5}
-.doctor-item .fix{margin-top:7px}
-.audit-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px}
-.audit-hero .title{font-size:18px;font-weight:600}
-.audit-hero .desc{color:var(--muted);font-size:12px;margin-top:5px;line-height:1.6;max-width:800px}
-.audit-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 18px 18px}
-.replay-target-custom{margin-top:8px}
-.help-text{color:var(--muted-2);font-size:11px;line-height:1.5}
-.section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin:0 0 12px}
-.section-head p{color:var(--muted);font-size:12px;margin-top:4px;max-width:900px;line-height:1.55}
-.section-head .actions{display:flex;gap:8px;flex-wrap:wrap}
-.divider{height:1px;background:var(--line);margin:16px 0}
-.hidden-row{display:none}
-@media(max-width:1280px){.grid-2,.grid-2.equal,.split{grid-template-columns:1fr}.metric-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
-@media(max-width:1180px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.kv{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:880px){.app{grid-template-columns:1fr}.sidebar{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:12px}.side-brand{padding-bottom:12px;margin-bottom:10px}.sidebar nav{flex-direction:row;overflow-x:auto;gap:5px;padding-bottom:6px}.nav-label{display:none}.nav-item{width:auto;white-space:nowrap;padding:7px 10px}.side-footer{display:none}.topbar{padding:16px}.page{padding:16px 16px 48px}.grid-3{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.top-actions{justify-content:flex-start}.topbar{flex-direction:column}.toolbar .actions{margin-left:0;width:100%}}
-</style>
-</head>
-<body>
-
-<!-- ============================ LOGIN ============================ -->
-<div id="loginScreen" class="login-screen">
-  <div class="login-card">
-    <div class="login-brand">
-      <img src="/dashboard/logo.png" alt="Kaptanto">
-      <div><strong>Kaptanto</strong><small>operations dashboard</small></div>
-    </div>
-    <h1>Sign in to the control plane</h1>
-    <p class="login-sub">This dashboard talks directly to the live Kaptanto admin API. Authenticate to inspect capture health, stream changes, rewind the tape, and operate replays.</p>
-    <form id="loginForm" autocomplete="off">
-      <div class="field">
-        <label for="loginToken">Admin API token</label>
-        <div class="token-wrap">
-          <input id="loginToken" type="password" placeholder="Paste admin API token" autocomplete="off" spellcheck="false">
-          <button id="toggleToken" type="button" class="btn ghost" aria-label="Show token">Show</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#050505" />
+    <title>Kaptanto — Operations Dashboard</title>
+    <link rel="icon" href="/dashboard/logo.png" />
+    <link rel="stylesheet" href="/dashboard/console.css" />
+  </head>
+  <body>
+    <!-- ============================ LOGIN ============================ -->
+    <div id="loginScreen" class="login-screen">
+      <div class="login-card">
+        <div class="login-brand">
+          <img src="/dashboard/logo.png" alt="Kaptanto" />
+          <div>
+            <strong>Kaptanto</strong><small>operations dashboard</small>
+          </div>
+        </div>
+        <h1>Sign in to Kaptanto</h1>
+        <p class="login-sub">
+          Use the admin token for this instance to inspect and manage your
+          pipeline.
+        </p>
+        <form id="loginForm" autocomplete="off">
+          <div class="field">
+            <label for="loginToken">Admin API token</label>
+            <div class="token-wrap">
+              <input
+                id="loginToken"
+                type="password"
+                placeholder="Paste admin API token"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button
+                id="toggleToken"
+                type="button"
+                class="btn ghost"
+                aria-label="Show token"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+          <button
+            id="loginSubmit"
+            type="submit"
+            class="btn primary full"
+            style="margin-top: 14px"
+          >
+            Sign in
+          </button>
+          <div id="loginError" class="login-error hidden"></div>
+        </form>
+        <p class="login-hint">
+          Your token stays in this browser until you sign out. For an insecure
+          local instance, leave it empty.
+        </p>
+        <div class="login-meta">
+          <span>endpoint</span><span id="loginEndpoint">—</span>
         </div>
       </div>
-      <button id="loginSubmit" type="submit" class="btn primary full" style="margin-top:14px">Sign in</button>
-      <div id="loginError" class="login-error hidden"></div>
-    </form>
-    <p class="login-hint">If the admin API was started with <code>--insecure</code> on loopback, it may not require a token — sign in with the field empty. The token is stored only in this browser's localStorage.</p>
-    <div class="login-meta"><span>endpoint</span><span id="loginEndpoint">—</span></div>
-  </div>
-</div>
-
-<!-- ============================ APP ============================ -->
-<div id="app" class="app hidden">
-  <aside class="sidebar">
-    <div class="side-brand">
-      <img src="/dashboard/logo.png" alt="Kaptanto">
-      <div><strong>Kaptanto</strong><small>operations</small></div>
     </div>
-    <nav>
-      <div class="nav-label">Monitor</div>
-      <button class="nav-item active" data-page="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Overview</button>
-      <button class="nav-item" data-page="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>Live events</button>
-      <div class="nav-label">Database DVR</div>
-      <button class="nav-item" data-page="tape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="3"/></svg>Tape &amp; rewind</button>
-      <button class="nav-item" data-page="replay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11a8 8 0 1 1 2.3 6.7"/><path d="M4 4v7h7"/></svg>Replay</button>
-      <button class="nav-item" data-page="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>Audit &amp; verify</button>
-      <div class="nav-label">Automation</div>
-      <button class="nav-item" data-page="actions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>Action rules</button>
-      <button class="nav-item" data-page="dlq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v14H4z"/><path d="M4 9h16M9 13h6"/></svg>Dead letters <span id="navDlqCount" class="nav-badge">0</span></button>
-      <div class="nav-label">Operations</div>
-      <button class="nav-item" data-page="doctor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg>Doctor</button>
-    </nav>
-    <div class="side-footer">
-      <div class="conn-card"><span id="sideStatusDot" class="dot"></span><div><strong id="sideStatusText">Connecting…</strong><small id="sideUptime">—</small></div></div>
-      <div class="endpoint-line"><span>API</span><code id="sideEndpoint">—</code></div>
-      <button id="logoutBtn" class="btn ghost">Sign out</button>
+
+    <!-- ============================ APP ============================ -->
+    <div id="app" class="app hidden">
+      <aside class="sidebar">
+        <div class="side-brand">
+          <img src="/dashboard/logo.png" alt="Kaptanto" />
+          <div><strong>Kaptanto</strong><small>operations</small></div>
+        </div>
+        <button id="commands" class="btn ghost">Commands <kbd>⌘ K</kbd></button>
+        <nav aria-label="Workspace">
+          <div class="nav-label">Monitor</div>
+          <button class="nav-item active" data-page="overview">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" /></svg
+            >Overview
+          </button>
+          <button class="nav-item" data-page="events">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M3 12h4l2-7 4 14 2-7h6" /></svg
+            >Live events
+          </button>
+          <div class="nav-label">Database DVR</div>
+          <button class="nav-item" data-page="tape">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M4 6h16M4 12h16M4 18h10" />
+              <circle cx="18" cy="18" r="3" /></svg
+            >Tape &amp; rewind
+          </button>
+          <button class="nav-item" data-page="replay">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M4 11a8 8 0 1 1 2.3 6.7" />
+              <path d="M4 4v7h7" /></svg
+            >Replay
+          </button>
+          <button class="nav-item" data-page="audit">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7l8-4z" />
+              <path d="M9 12l2 2 4-4" /></svg
+            >Audit &amp; verify
+          </button>
+          <div class="nav-label">Automation</div>
+          <button class="nav-item" data-page="actions">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" /></svg
+            >Action rules
+          </button>
+          <button class="nav-item" data-page="dlq">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M4 5h16v14H4z" />
+              <path d="M4 9h16M9 13h6" /></svg
+            >Dead letters <span id="navDlqCount" class="nav-badge">0</span>
+          </button>
+          <div class="nav-label">Operations</div>
+          <button class="nav-item" data-page="doctor">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M12 3v18M3 12h18" />
+              <circle cx="12" cy="12" r="9" /></svg
+            >Doctor
+          </button>
+        </nav>
+        <div class="side-footer">
+          <div class="conn-card">
+            <span id="sideStatusDot" class="dot"></span>
+            <div>
+              <strong id="sideStatusText">Connecting…</strong
+              ><small id="sideUptime">—</small>
+            </div>
+          </div>
+          <div class="endpoint-line">
+            <span>API</span><code id="sideEndpoint">—</code>
+          </div>
+          <button id="logoutBtn" class="btn ghost">Sign out</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <button class="btn ghost" id="menu" aria-label="Navigation">
+            ☰
+          </button>
+          <div>
+            <h1 id="pageTitle">Overview</h1>
+            <p id="pageSubtitle" class="page-subtitle">
+              A live view of your database change pipeline.
+            </p>
+          </div>
+          <div class="top-actions">
+            <span id="livePill" class="live-pill"
+              ><span class="pulse"></span>Live ·
+              <span id="lastUpdated">connecting</span></span
+            >
+            <button id="refreshBtn" class="btn ghost">Refresh</button>
+            <button id="quickVerify" class="btn ghost">Verify chain</button>
+            <button id="quickDoctor" class="btn ghost">Run doctor</button>
+          </div>
+        </header>
+
+        <div class="page">
+          <!-- OVERVIEW -->
+          <section id="page-overview" class="page-section active">
+            <div id="overviewBanner" class="status-banner">
+              <div class="status-icon">•</div>
+              <div class="status-copy">
+                <h2>Connecting to the pipeline…</h2>
+                <p>
+                  Reading status, tape coverage, and live metrics from the
+                  Kaptanto admin API.
+                </p>
+
+                <div class="form-actions" style="margin-top: 10px">
+                  <button class="btn sm ghost" data-go="events">
+                    Live events →
+                  </button>
+                  <button class="btn sm ghost" data-go="tape">Rewind</button>
+                  <button class="btn sm ghost" data-go="dlq">
+                    Review dead letters
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="metric-grid">
+              <div class="metric" id="metricEvents">
+                <div class="m-label">
+                  <span>Events delivered</span
+                  ><span id="metricEventsRate">—</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">changes acknowledged by consumers</div>
+              </div>
+              <div class="metric" id="metricCaptured">
+                <div class="m-label">
+                  <span>Events captured</span><span>live</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">durably written to the event tape</div>
+              </div>
+              <div class="metric" id="metricLag">
+                <div class="m-label">
+                  <span>Consumer lag</span><span>events</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">highest lag across active consumers</div>
+              </div>
+              <div class="metric" id="metricDlq">
+                <div class="m-label">
+                  <span>Dead letters</span><span>needs attention</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">events parked for inspection / replay</div>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Delivery throughput</h3>
+                  <span id="throughputRate" class="badge ok">0.0 /s</span>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="throughputChart"></canvas>
+                  <div class="chart-legend">
+                    <span id="chartWindow">last 60 seconds</span
+                    ><span>events delivered / second</span>
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Pipeline topology</h3>
+                  <span id="topologyHealth" class="badge neutral">—</span>
+                </div>
+                <div id="topology" class="topology"></div>
+              </div>
+            </div>
+
+            <div class="grid-2 equal">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Table activity</h3>
+                  <button class="copy" data-refresh="overview">refresh</button>
+                </div>
+                <div class="panel-body tight">
+                  <div id="overviewTables" class="table-wrap"></div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Consumers &amp; lag</h3>
+                  <span class="small muted">caught up when lag = 0</span>
+                </div>
+                <div class="panel-body tight">
+                  <div id="overviewConsumers" class="table-wrap"></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel" style="margin-top: 16px">
+              <div class="panel-head">
+                <h3>Needs attention</h3>
+                <span class="small muted"
+                  >derived from live metrics and tape state</span
+                >
+              </div>
+              <div id="overviewAlerts" class="alert-list"></div>
+            </div>
+            <div class="metric-grid secondary">
+              <div class="metric" id="metricActions">
+                <div class="m-label">
+                  <span>Actions pending</span><span>debounce</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">durable windows waiting to fire</div>
+              </div>
+              <div class="metric" id="metricMcp">
+                <div class="m-label">
+                  <span>MCP waiters</span><span>agents</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">agents blocked on wait_for_change</div>
+              </div>
+              <div class="metric" id="metricErrors">
+                <div class="m-label"><span>Errors</span><span>total</span></div>
+                <div class="m-value">—</div>
+                <div class="m-sub">delivery / transform / sink errors</div>
+              </div>
+              <div class="metric" id="metricRetained">
+                <div class="m-label">
+                  <span>Retained events</span
+                  ><span id="metricRetention">—</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">available for rewind and replay</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- LIVE EVENTS -->
+          <section id="page-events" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Live change stream</h2>
+                <p>
+                  Inspect live changes. Apply filters to restart the tap with
+                  the selected cursor.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="applyFilters" class="btn ghost">
+                  Apply filters</button
+                ><button id="streamToggle" class="btn primary">
+                  Start stream</button
+                ><button id="streamClear" class="btn ghost">Clear view</button>
+              </div>
+            </div>
+            <div class="toolbar">
+              <div class="field">
+                <label>Consumer cursor</label
+                ><input
+                  id="streamConsumer"
+                  value="dashboard"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="field">
+                <label>Tables filter</label
+                ><input
+                  id="streamTables"
+                  placeholder="public.orders, public.payments"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="field">
+                <label>Operations filter</label
+                ><input
+                  id="streamOps"
+                  placeholder="insert, update, delete"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="actions">
+                <span id="streamState" class="stream-state stopped"
+                  >stopped</span
+                ><span id="streamCount" class="badge neutral">0 events</span>
+              </div>
+            </div>
+            <div class="split">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Events</h3>
+                  <span class="small muted">Enter to inspect</span>
+                </div>
+                <div class="table-wrap event-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Time</th>
+                        <th>Table</th>
+                        <th>Operation</th>
+                        <th>Key</th>
+                        <th>Summary</th>
+                      </tr>
+                    </thead>
+                    <tbody id="eventsBody"></tbody>
+                  </table>
+                  <div id="eventsEmpty" class="empty">
+                    <strong>No events yet</strong>Start the stream or generate a
+                    change in the source database.
+                  </div>
+                </div>
+              </div>
+              <div class="panel inspector">
+                <div class="panel-head">
+                  <h3>Event inspector</h3>
+                  <button id="copyEvent" class="copy">copy JSON</button>
+                </div>
+                <div id="changes"></div>
+                <pre id="eventJson">
+Select an event from the stream to inspect its full ChangeEvent payload.</pre>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAPE + REWIND -->
+          <section id="page-tape" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Tape &amp; point-in-time rewind</h2>
+                <p>
+                  Choose a time within the retained range, then preview rows
+                  before writing to a target.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="tapeRefresh" class="btn ghost">
+                  Refresh coverage
+                </button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Tape coverage</h3>
+                <span id="tapeBadge" class="badge neutral">loading</span>
+              </div>
+              <div id="tapeSummary" class="kv"></div>
+              <div class="panel-body tight">
+                <div class="timeline">
+                  <label for="cutoff">Choose a point on the tape</label
+                  ><input type="range" id="cutoff" /><output
+                    id="cutoffTime"
+                  ></output>
+                </div>
+                <div id="tapeTables" class="table-wrap"></div>
+              </div>
+            </div>
+
+            <div class="grid-2 equal" style="margin-top: 16px">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Reconstruct state</h3>
+                  <span class="badge info">read-only preview</span>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>Table</label><datalist id="tableNames"></datalist
+                      ><input
+                        list="tableNames"
+                        id="rewindTable"
+                        placeholder="public.orders"
+                        spellcheck="false"
+                      />
+                    </div>
+                    <div class="field">
+                      <label>Point in time</label
+                      ><input
+                        id="rewindAt"
+                        value="10m"
+                        placeholder="10m or 2026-01-01T12:00:00Z"
+                        spellcheck="false"
+                      />
+                    </div>
+                    <div class="field wide">
+                      <label>Primary key (optional)</label
+                      ><input
+                        id="rewindKey"
+                        placeholder='{"id":42}'
+                        spellcheck="false"
+                      />
+                    </div>
+                    <div class="field wide">
+                      <label>Target Postgres DSN (needed to apply)</label
+                      ><input
+                        id="rewindDSN"
+                        type="password"
+                        placeholder="postgres://user:pass@host/db"
+                        spellcheck="false"
+                      />
+                    </div>
+                  </div>
+                  <div class="form-actions">
+                    <label class="check"
+                      ><input type="checkbox" id="rewindPartial" /> allow
+                      partial coverage</label
+                    >
+                    <label class="check"
+                      ><input type="checkbox" id="rewindSync" /> sync
+                      deletes</label
+                    >
+                    <label class="check"
+                      ><input type="checkbox" id="rewindYes" /> confirm
+                      destructive</label
+                    >
+                  </div>
+                  <div class="form-actions">
+                    <button id="rewindPreview" class="btn primary">
+                      Preview rows
+                    </button>
+                    <button id="rewindSQL" class="btn ghost">
+                      Preview SQL
+                    </button>
+                    <button id="rewindApply" class="btn danger">
+                      Apply to target DB…
+                    </button>
+                  </div>
+                  <p class="help-text" style="margin-top: 10px">
+                    Preview is safe and read-only. Apply runs in one transaction
+                    on the target database; “sync deletes” also removes live
+                    rows absent from the reconstructed state and requires a
+                    complete snapshot baseline plus confirmation.
+                  </p>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Rewind result</h3>
+                  <button id="copyRewind" class="copy">copy</button>
+                </div>
+                <pre
+                  id="rewindOut"
+                  class="inspector"
+                  style="
+                    margin: 0;
+                    padding: 13px;
+                    max-height: 470px;
+                    overflow: auto;
+                  "
+                >
+Choose a table and time, then preview the reconstructed rows.</pre>
+              </div>
+            </div>
+          </section>
+
+          <!-- REPLAY -->
+          <section id="page-replay" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Replay retained changes</h2>
+                <p>
+                  Choose a time range and destination. A dry run counts matches
+                  without sending events.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="replayRefresh" class="btn ghost">
+                  Refresh jobs
+                </button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>New replay job</h3>
+                <span class="badge neutral">at-least-once</span>
+              </div>
+              <div class="panel-body">
+                <div class="form-grid">
+                  <div class="field">
+                    <label>From</label
+                    ><input
+                      id="replayFrom"
+                      placeholder="1h or 2026-01-01T12:00:00Z"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>To</label
+                    ><input
+                      id="replayTo"
+                      placeholder="now"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Tables</label
+                    ><input
+                      id="replayTables"
+                      placeholder="public.orders"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Operations</label
+                    ><input
+                      id="replayOps"
+                      placeholder="insert, update"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Target</label
+                    ><select id="replayTarget">
+                      <option value="primary">Primary output</option>
+                      <option value="actions">All action rules</option>
+                      <option value="custom">Specific action…</option>
+                    </select>
+                  </div>
+                  <div class="field hidden" id="replayCustomWrap">
+                    <label>Action name</label
+                    ><input
+                      id="replayCustom"
+                      placeholder="order-paid"
+                      spellcheck="false"
+                    />
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <label class="check"
+                    ><input type="checkbox" id="replayDry" checked /> dry run
+                    (scan and match only)</label
+                  >
+                  <label class="check"
+                    ><input type="checkbox" id="replayContinue" /> continue on
+                    delivery errors</label
+                  >
+                  <button
+                    id="replaySubmit"
+                    class="btn primary"
+                    style="margin-left: auto"
+                  >
+                    Start replay
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="panel" style="margin-top: 16px">
+              <div class="panel-head">
+                <h3>Replay jobs</h3>
+                <span id="replayJobCount" class="badge neutral">0</span>
+              </div>
+              <div class="panel-body tight">
+                <div id="replayJobs" class="table-wrap tall"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- AUDIT -->
+          <section id="page-audit" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Audit chain verification</h2>
+                <p>
+                  Check retained events against the hash chain and available
+                  signed checkpoints.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="verifyRun" class="btn primary">
+                  Run verification
+                </button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="audit-hero">
+                <div>
+                  <div id="auditTitle" class="title">Not run yet</div>
+                  <div id="auditDesc" class="desc">
+                    Run verification to check the retained tape against the
+                    always-on hash chain and signed checkpoints.
+                  </div>
+                </div>
+                <span id="auditBadge" class="badge neutral">idle</span>
+              </div>
+              <div id="auditMetrics" class="audit-metrics"></div>
+              <div
+                id="auditIssues"
+                class="table-wrap"
+                style="max-height: 300px"
+              ></div>
+              <div class="panel-foot">
+                Exit code 1 in <code>kaptanto verify</code> means the tape did
+                not verify. Checkpoint files live next to the event log under
+                the data directory.
+              </div>
+            </div>
+            <div class="panel" style="margin-top: 16px">
+              <div class="panel-head">
+                <h3>Raw report</h3>
+                <button id="copyVerify" class="copy">copy JSON</button>
+              </div>
+              <pre
+                id="auditRaw"
+                class="inspector"
+                style="
+                  margin: 0;
+                  padding: 13px;
+                  max-height: 440px;
+                  overflow: auto;
+                "
+              >
+No report yet.</pre>
+            </div>
+          </section>
+
+          <!-- DLQ -->
+          <section id="page-dlq" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Dead-letter queue</h2>
+                <p>
+                  Inspect failed deliveries before retrying or removing an
+                  entry.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="dlqRefresh" class="btn ghost">Refresh</button>
+              </div>
+            </div>
+            <div class="split">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Parked events</h3>
+                  <input
+                    type="search"
+                    id="searchDLQ"
+                    placeholder="Filter failures…"
+                    aria-label="Filter failures"
+                  /><span id="dlqCount" class="badge neutral">0</span>
+                </div>
+                <div class="table-wrap tall">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Consumer</th>
+                        <th>Table</th>
+                        <th>Attempts</th>
+                        <th>Reason</th>
+                        <th>Created</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dlqBody"></tbody>
+                  </table>
+                  <div id="dlqEmpty" class="empty">
+                    <strong>No dead letters</strong>All configured sinks and
+                    actions are delivering successfully.
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Entry inspector</h3>
+                  <span id="dlqSelectedId" class="small muted"
+                    >none selected</span
+                  >
+                </div>
+                <pre
+                  id="dlqPayload"
+                  class="inspector"
+                  style="
+                    margin: 0;
+                    padding: 13px;
+                    max-height: 420px;
+                    overflow: auto;
+                  "
+                >
+Select a dead-lettered event to inspect it.</pre>
+                <div class="panel-body">
+                  <div class="field">
+                    <label>Replay target</label
+                    ><select id="dlqTarget">
+                      <option value="primary">Primary output</option>
+                      <option value="actions">All actions</option>
+                      <option value="custom">Specific action…</option>
+                    </select>
+                  </div>
+                  <div
+                    class="field hidden"
+                    id="dlqCustomWrap"
+                    style="margin-top: 8px"
+                  >
+                    <label>Action name</label
+                    ><input
+                      id="dlqCustom"
+                      placeholder="order-paid"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="form-actions">
+                    <button id="dlqReplay" class="btn primary">
+                      Replay selected
+                    </button>
+                    <button id="dlqDelete" class="btn danger">Delete…</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ACTIONS -->
+          <section id="page-actions" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Action rules</h2>
+                <p>
+                  Inspect matching conditions, delivery windows and execution
+                  counts.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="actionsRefresh" class="btn ghost">Refresh</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div id="actionsGrid" class="actions-grid"></div>
+            </div>
+          </section>
+
+          <!-- DOCTOR -->
+          <section id="page-doctor" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Readiness doctor</h2>
+                <p>Check source readiness and review suggested fixes.</p>
+              </div>
+              <div class="actions">
+                <button id="doctorRun" class="btn primary">Run doctor</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Checks</h3>
+                <span id="doctorBadge" class="badge neutral">not run</span>
+              </div>
+              <div id="doctorGrid" class="doctor-grid">
+                <div class="empty">
+                  <strong>No checks yet</strong>Run doctor to inspect source
+                  readiness and copy fix SQL when something is wrong.
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
     </div>
-  </aside>
 
-  <div class="main">
-    <header class="topbar">
-      <div>
-        <h1 id="pageTitle">Overview</h1>
-        <p id="pageSubtitle" class="page-subtitle">A live view of your database change pipeline.</p>
-      </div>
-      <div class="top-actions">
-        <span id="livePill" class="live-pill"><span class="pulse"></span>Live · <span id="lastUpdated">connecting</span></span>
-        <button id="refreshBtn" class="btn ghost">Refresh</button>
-        <button id="quickVerify" class="btn ghost">Verify chain</button>
-        <button id="quickDoctor" class="btn ghost">Run doctor</button>
-      </div>
-    </header>
+    <dialog id="modalRoot" aria-label="Confirmation"></dialog>
+    <dialog id="palette" aria-label="Commands">
+      <input
+        type="search"
+        aria-label="Find a command"
+        placeholder="Find a page or run a command…"
+        id="find"
+      />
+      <div id="results"></div>
+    </dialog>
+    <div aria-live="polite" id="toasts" class="toasts"></div>
 
-    <div class="page">
-      <!-- OVERVIEW -->
-      <section id="page-overview" class="page-section active">
-        <div id="overviewBanner" class="status-banner">
-          <div class="status-icon">•</div>
-          <div class="status-copy">
-            <h2>Connecting to the pipeline…</h2>
-            <p>Reading status, tape coverage, and live metrics from the Kaptanto admin API.</p>
-            <div class="status-tags" id="overviewTags"></div>
-            <div class="form-actions" style="margin-top:10px">
-              <button class="btn sm ghost" data-go="events">Open live events</button>
-              <button class="btn sm ghost" data-go="tape">Rewind the tape</button>
-              <button class="btn sm ghost" data-go="dlq">Review dead letters</button>
-            </div>
-          </div>
-        </div>
-        <div class="metric-grid">
-          <div class="metric" id="metricEvents"><div class="m-label"><span>Events delivered</span><span id="metricEventsRate">—</span></div><div class="m-value">—</div><div class="m-sub">changes acknowledged by consumers</div></div>
-          <div class="metric" id="metricCaptured"><div class="m-label"><span>Events captured</span><span>live</span></div><div class="m-value">—</div><div class="m-sub">durably written to the event tape</div></div>
-          <div class="metric" id="metricLag"><div class="m-label"><span>Consumer lag</span><span>events</span></div><div class="m-value">—</div><div class="m-sub">highest lag across active consumers</div></div>
-          <div class="metric" id="metricDlq"><div class="m-label"><span>Dead letters</span><span>needs attention</span></div><div class="m-value">—</div><div class="m-sub">events parked for inspection / replay</div></div>
-          <div class="metric" id="metricActions"><div class="m-label"><span>Actions pending</span><span>debounce</span></div><div class="m-value">—</div><div class="m-sub">durable windows waiting to fire</div></div>
-          <div class="metric" id="metricMcp"><div class="m-label"><span>MCP waiters</span><span>agents</span></div><div class="m-value">—</div><div class="m-sub">agents blocked on wait_for_change</div></div>
-          <div class="metric" id="metricErrors"><div class="m-label"><span>Errors</span><span>total</span></div><div class="m-value">—</div><div class="m-sub">delivery / transform / sink errors</div></div>
-          <div class="metric" id="metricRetained"><div class="m-label"><span>Retained events</span><span id="metricRetention">—</span></div><div class="m-value">—</div><div class="m-sub">available for rewind and replay</div></div>
-        </div>
-
-        <div class="grid-2">
-          <div class="panel">
-            <div class="panel-head"><h3>Delivery throughput</h3><span id="throughputRate" class="badge ok">0.0 /s</span></div>
-            <div class="chart-wrap"><canvas id="throughputChart"></canvas><div class="chart-legend"><span id="chartWindow">last 60 seconds</span><span>events delivered / second</span></div></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><h3>Pipeline topology</h3><span id="topologyHealth" class="badge neutral">—</span></div>
-            <div id="topology" class="topology"></div>
-          </div>
-        </div>
-
-        <div class="grid-2 equal">
-          <div class="panel">
-            <div class="panel-head"><h3>Table activity</h3><button class="copy" data-refresh="overview">refresh</button></div>
-            <div class="panel-body tight"><div id="overviewTables" class="table-wrap"></div></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><h3>Consumers &amp; lag</h3><span class="small muted">caught up when lag = 0</span></div>
-            <div class="panel-body tight"><div id="overviewConsumers" class="table-wrap"></div></div>
-          </div>
-        </div>
-        <div class="panel" style="margin-top:16px">
-          <div class="panel-head"><h3>Needs attention</h3><span class="small muted">derived from live metrics and tape state</span></div>
-          <div id="overviewAlerts" class="alert-list"></div>
-        </div>
-      </section>
-
-      <!-- LIVE EVENTS -->
-      <section id="page-events" class="page-section">
-        <div class="section-head">
-          <div><h2>Live change stream</h2><p>Watch the universal event tap. This works regardless of the pipeline's primary output (stdout, Kafka, SSE, webhook, and so on). Each stream has its own resumable cursor.</p></div>
-          <div class="actions"><button id="streamToggle" class="btn primary">Start stream</button><button id="streamClear" class="btn ghost">Clear view</button></div>
-        </div>
-        <div class="toolbar">
-          <div class="field"><label>Consumer cursor</label><input id="streamConsumer" value="dashboard" spellcheck="false"></div>
-          <div class="field"><label>Tables filter</label><input id="streamTables" placeholder="public.orders, public.payments" spellcheck="false"></div>
-          <div class="field"><label>Operations filter</label><input id="streamOps" placeholder="insert, update, delete" spellcheck="false"></div>
-          <div class="actions"><span id="streamState" class="stream-state stopped">stopped</span><span id="streamCount" class="badge neutral">0 events</span></div>
-        </div>
-        <div class="split">
-          <div class="panel">
-            <div class="panel-head"><h3>Events</h3><span class="small muted">click a row to inspect</span></div>
-            <div class="table-wrap event-table">
-              <table><thead><tr><th>Time</th><th>Table</th><th>Operation</th><th>Key</th><th>Summary</th></tr></thead><tbody id="eventsBody"></tbody></table>
-              <div id="eventsEmpty" class="empty"><strong>No events yet</strong>Start the stream or generate a change in the source database.</div>
-            </div>
-          </div>
-          <div class="panel inspector">
-            <div class="panel-head"><h3>Event inspector</h3><button id="copyEvent" class="copy">copy JSON</button></div>
-            <pre id="eventJson">Select an event from the stream to inspect its full ChangeEvent payload.</pre>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAPE + REWIND -->
-      <section id="page-tape" class="page-section">
-        <div class="section-head">
-          <div><h2>Tape &amp; point-in-time rewind</h2><p>The tape is Kaptanto's durable, append-only event log. It stores every captured change for the retention window, which makes rewind, replay, and audit verification possible without database backups.</p></div>
-          <div class="actions"><button id="tapeRefresh" class="btn ghost">Refresh coverage</button></div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h3>Tape coverage</h3><span id="tapeBadge" class="badge neutral">loading</span></div>
-          <div id="tapeSummary" class="kv"></div>
-          <div class="panel-body tight"><div id="tapeTables" class="table-wrap"></div></div>
-        </div>
-
-        <div class="grid-2 equal" style="margin-top:16px">
-          <div class="panel">
-            <div class="panel-head"><h3>Reconstruct state</h3><span class="badge info">read-only preview</span></div>
-            <div class="panel-body">
-              <div class="form-grid">
-                <div class="field"><label>Table</label><input id="rewindTable" placeholder="public.orders" spellcheck="false"></div>
-                <div class="field"><label>Point in time</label><input id="rewindAt" value="10m" placeholder="10m or 2026-01-01T12:00:00Z" spellcheck="false"></div>
-                <div class="field wide"><label>Primary key (optional)</label><input id="rewindKey" placeholder='{"id":42}' spellcheck="false"></div>
-                <div class="field wide"><label>Target Postgres DSN (needed to apply)</label><input id="rewindDSN" type="password" placeholder="postgres://user:pass@host/db" spellcheck="false"></div>
-              </div>
-              <div class="form-actions">
-                <label class="check"><input type="checkbox" id="rewindPartial"> allow partial coverage</label>
-                <label class="check"><input type="checkbox" id="rewindSync"> sync deletes</label>
-                <label class="check"><input type="checkbox" id="rewindYes"> confirm destructive</label>
-              </div>
-              <div class="form-actions">
-                <button id="rewindPreview" class="btn primary">Preview rows</button>
-                <button id="rewindSQL" class="btn ghost">Preview SQL</button>
-                <button id="rewindApply" class="btn danger">Apply to target DB…</button>
-              </div>
-              <p class="help-text" style="margin-top:10px">Preview is safe and read-only. Apply runs in one transaction on the target database; “sync deletes” also removes live rows absent from the reconstructed state and requires a complete snapshot baseline plus confirmation.</p>
-            </div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><h3>Rewind result</h3><button id="copyRewind" class="copy">copy</button></div>
-            <pre id="rewindOut" class="inspector" style="margin:0;padding:13px;max-height:470px;overflow:auto">Choose a table and time, then preview the reconstructed rows.</pre>
-          </div>
-        </div>
-      </section>
-
-      <!-- REPLAY -->
-      <section id="page-replay" class="page-section">
-        <div class="section-head">
-          <div><h2>Replay retained changes</h2><p>Re-deliver historical tape events into the pipeline's primary sink or a configured action. Replay jobs run server-side, preserve the original idempotency keys, and never advance live consumer cursors.</p></div>
-          <div class="actions"><button id="replayRefresh" class="btn ghost">Refresh jobs</button></div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h3>New replay job</h3><span class="badge neutral">at-least-once</span></div>
-          <div class="panel-body">
-            <div class="form-grid">
-              <div class="field"><label>From</label><input id="replayFrom" placeholder="1h or 2026-01-01T12:00:00Z" spellcheck="false"></div>
-              <div class="field"><label>To</label><input id="replayTo" placeholder="now" spellcheck="false"></div>
-              <div class="field"><label>Tables</label><input id="replayTables" placeholder="public.orders" spellcheck="false"></div>
-              <div class="field"><label>Operations</label><input id="replayOps" placeholder="insert, update" spellcheck="false"></div>
-              <div class="field"><label>Target</label><select id="replayTarget"><option value="primary">Primary output</option><option value="actions">All action rules</option><option value="custom">Specific action…</option></select></div>
-              <div class="field hidden" id="replayCustomWrap"><label>Action name</label><input id="replayCustom" placeholder="order-paid" spellcheck="false"></div>
-            </div>
-            <div class="form-actions">
-              <label class="check"><input type="checkbox" id="replayDry"> dry run (scan and match only)</label>
-              <label class="check"><input type="checkbox" id="replayContinue"> continue on delivery errors</label>
-              <button id="replaySubmit" class="btn primary" style="margin-left:auto">Start replay</button>
-            </div>
-          </div>
-        </div>
-        <div class="panel" style="margin-top:16px">
-          <div class="panel-head"><h3>Replay jobs</h3><span id="replayJobCount" class="badge neutral">0</span></div>
-          <div class="panel-body tight"><div id="replayJobs" class="table-wrap tall"></div></div>
-        </div>
-      </section>
-
-      <!-- AUDIT -->
-      <section id="page-audit" class="page-section">
-        <div class="section-head">
-          <div><h2>Audit chain verification</h2><p>Every event append also updates a SHA-256 hash chain; signed Ed25519 checkpoints pin the tips beyond the retention window. Verification detects modified events, missing chain entries, and truncated tape tails.</p></div>
-          <div class="actions"><button id="verifyRun" class="btn primary">Run verification</button></div>
-        </div>
-        <div class="panel">
-          <div class="audit-hero">
-            <div><div id="auditTitle" class="title">Not run yet</div><div id="auditDesc" class="desc">Run verification to check the retained tape against the always-on hash chain and signed checkpoints.</div></div>
-            <span id="auditBadge" class="badge neutral">idle</span>
-          </div>
-          <div id="auditMetrics" class="audit-metrics"></div>
-          <div id="auditIssues" class="table-wrap" style="max-height:300px"></div>
-          <div class="panel-foot">Exit code 1 in <code>kaptanto verify</code> means the tape did not verify. Checkpoint files live next to the event log under the data directory.</div>
-        </div>
-        <div class="panel" style="margin-top:16px">
-          <div class="panel-head"><h3>Raw report</h3><button id="copyVerify" class="copy">copy JSON</button></div>
-          <pre id="auditRaw" class="inspector" style="margin:0;padding:13px;max-height:440px;overflow:auto">No report yet.</pre>
-        </div>
-      </section>
-
-      <!-- DLQ -->
-      <section id="page-dlq" class="page-section">
-        <div class="section-head">
-          <div><h2>Dead-letter queue</h2><p>Events that exhausted delivery retries or hit permanent errors are parked here instead of blocking their key forever. Replay one to the primary sink or actions, or delete it after inspection.</p></div>
-          <div class="actions"><button id="dlqRefresh" class="btn ghost">Refresh</button></div>
-        </div>
-        <div class="split">
-          <div class="panel">
-            <div class="panel-head"><h3>Parked events</h3><span id="dlqCount" class="badge neutral">0</span></div>
-            <div class="table-wrap tall"><table><thead><tr><th>ID</th><th>Consumer</th><th>Table</th><th>Attempts</th><th>Reason</th><th>Created</th></tr></thead><tbody id="dlqBody"></tbody></table><div id="dlqEmpty" class="empty"><strong>No dead letters</strong>All configured sinks and actions are delivering successfully.</div></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><h3>Entry inspector</h3><span id="dlqSelectedId" class="small muted">none selected</span></div>
-            <pre id="dlqPayload" class="inspector" style="margin:0;padding:13px;max-height:420px;overflow:auto">Select a dead-lettered event to inspect it.</pre>
-            <div class="panel-body">
-              <div class="field"><label>Replay target</label><select id="dlqTarget"><option value="primary">Primary output</option><option value="actions">All actions</option><option value="custom">Specific action…</option></select></div>
-              <div class="field hidden" id="dlqCustomWrap" style="margin-top:8px"><label>Action name</label><input id="dlqCustom" placeholder="order-paid" spellcheck="false"></div>
-              <div class="form-actions">
-                <button id="dlqReplay" class="btn primary">Replay selected</button>
-                <button id="dlqDelete" class="btn danger">Delete…</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ACTIONS -->
-      <section id="page-actions" class="page-section">
-        <div class="section-head">
-          <div><h2>Action rules</h2><p>Action rules react to matching changes: send Slack messages, call webhooks, enqueue workflows. Debounce/coalesce windows keep noisy updates from firing repeatedly. Pending windows are durable and survive restarts.</p></div>
-          <div class="actions"><button id="actionsRefresh" class="btn ghost">Refresh</button></div>
-        </div>
-        <div class="panel"><div id="actionsGrid" class="actions-grid"></div></div>
-      </section>
-
-      <!-- DOCTOR -->
-      <section id="page-doctor" class="page-section">
-        <div class="section-head">
-          <div><h2>Readiness doctor</h2><p>Checks the live source database and local pipeline setup: logical replication, slots, privileges, primary keys, replica identity, connectivity, and more.</p></div>
-          <div class="actions"><button id="doctorRun" class="btn primary">Run doctor</button></div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h3>Checks</h3><span id="doctorBadge" class="badge neutral">not run</span></div>
-          <div id="doctorGrid" class="doctor-grid"><div class="empty"><strong>No checks yet</strong>Run doctor to inspect source readiness and copy fix SQL when something is wrong.</div></div>
-        </div>
-      </section>
-    </div>
-  </div>
-</div>
-
-<div id="modalRoot"></div>
-<div id="toasts" class="toasts"></div>
-
-<script>
-"use strict";
-const $ = id => document.getElementById(id);
-const state = {
-  token: localStorage.getItem("kaptanto_token") || "",
-  page: "overview",
-  status: null,
-  metrics: null,
-  tape: null,
-  actions: [],
-  dlq: [],
-  dlqSelected: null,
-  replayJobs: [],
-  doctor: null,
-  verify: null,
-  history: [],
-  lastEventsTotal: null,
-  lastEventsAt: null,
-  lastUpdated: null,
-  stream: { abort: null, events: [], selected: null, active: false },
-  initialized: false,
-};
-const pageMeta = {
-  overview: ["Overview", "A live view of your database change pipeline, its sources, outputs, and operational health."],
-  events: ["Live events", "Tail the universal change tap and inspect individual ChangeEvents without touching the primary sink."],
-  tape: ["Tape & rewind", "Inspect the durable event tape and reconstruct rows at a point in time."],
-  replay: ["Replay", "Re-deliver historical changes into the primary sink or configured actions."],
-  audit: ["Audit & verify", "Verify the tamper-evident hash chain and signed checkpoints."],
-  actions: ["Action rules", "Inspect configured automations, their matching rules, and pending debounce windows."],
-  dlq: ["Dead letters", "Inspect, replay, or remove events that exhausted delivery retries."],
-  doctor: ["Doctor", "Check database and pipeline readiness with actionable fixes."],
-};
-
-function esc(v){ return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function fmt(n){ n=Number(n||0); if(!isFinite(n)) return "—"; if(Math.abs(n)>=1e9) return (n/1e9).toFixed(1)+"B"; if(Math.abs(n)>=1e6) return (n/1e6).toFixed(1)+"M"; if(Math.abs(n)>=1e3) return (n/1e3).toFixed(1)+"k"; return Math.round(n).toLocaleString(); }
-function fmtDate(s){ if(!s) return "—"; const d=new Date(s); if(Number.isNaN(d.getTime())) return esc(s); return d.toLocaleString([], {month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}); }
-function relTime(s){ if(!s) return "—"; const t=new Date(s).getTime(); if(Number.isNaN(t)) return "—"; const d=Math.max(0,Date.now()-t); if(d<1000) return "just now"; if(d<60000) return Math.floor(d/1000)+"s ago"; if(d<3600000) return Math.floor(d/60000)+"m ago"; return Math.floor(d/3600000)+"h ago"; }
-function short(s,n=10){ s=String(s??""); return s.length>n?s.slice(0,n)+"…":s; }
-function badge(text, cls){ return '<span class="badge '+(cls||"neutral")+'">'+esc(text)+'</span>'; }
-function copyText(text){
-  navigator.clipboard?.writeText(String(text)).then(()=>toast("Copied to clipboard","ok")).catch(()=>toast("Clipboard unavailable","warn"));
-}
-function toast(message, kind="ok", timeout=3800){
-  const el=document.createElement("div"); el.className="toast "+kind;
-  el.innerHTML='<span class="dot '+(kind==="ok"?"ok":kind==="err"?"err":"warn")+'"></span><div>'+esc(message)+'</div>';
-  $("toasts").appendChild(el);
-  setTimeout(()=>{ el.style.opacity="0"; el.style.transform="translateY(4px)"; setTimeout(()=>el.remove(),180); }, timeout);
-}
-
-/* ---------- auth / api ---------- */
-function apiHeaders(extra){
-  const h=Object.assign({}, extra||{});
-  if(state.token) h["Authorization"]="Bearer "+state.token;
-  return h;
-}
-async function api(path, opts={}){
-  const headers=apiHeaders(opts.headers);
-  if(opts.body!==undefined) headers["Content-Type"]="application/json";
-  const res=await fetch(path,{method:opts.method||"GET",headers,body:opts.body!==undefined?JSON.stringify(opts.body):undefined,signal:opts.signal});
-  if(res.status===401){ showLogin("Your session expired or the token is invalid. Sign in again."); throw new Error("unauthorized"); }
-  if(!res.ok){
-    let msg="HTTP "+res.status;
-    try{ const j=await res.json(); if(j.error) msg=j.error; }catch(_){ const t=await res.text(); if(t) msg=t.trim().slice(0,300); }
-    throw new Error(msg);
-  }
-  return res;
-}
-async function apiJSON(path,opts){ const r=await api(path,opts); const t=await r.text(); return t?JSON.parse(t):{}; }
-
-function showLogin(msg){
-  $("app").classList.add("hidden");
-  $("loginScreen").classList.remove("hidden");
-  $("loginEndpoint").textContent=location.origin;
-  $("loginError").classList.toggle("hidden",!msg);
-  $("loginError").textContent=msg||"";
-  $("loginToken").value="";
-  $("loginToken").focus();
-}
-function showApp(){
-  $("loginScreen").classList.add("hidden");
-  $("app").classList.remove("hidden");
-  $("sideEndpoint").textContent=location.origin;
-  if(!state.initialized){
-    state.initialized=true;
-    const initial=pageMeta[location.hash.slice(1)]?location.hash.slice(1):"overview";
-    setPage(initial);
-    startPolling();
-  }
-}
-window.addEventListener("hashchange",()=>{ if(state.initialized) setPage(location.hash.slice(1)||"overview"); });
-async function bootstrap(){
-  $("loginEndpoint").textContent=location.origin;
-  try{
-    const st=await apiJSON("/admin/v1/status");
-    state.status=st;
-    showApp();
-    await refreshPage(state.page);
-  }catch(e){
-    if(String(e.message)==="unauthorized") showLogin("");
-    else showLogin(e.message);
-  }
-}
-$("loginForm").addEventListener("submit", async (ev)=>{
-  ev.preventDefault();
-  const token=$("loginToken").value.trim();
-  $("loginSubmit").disabled=true; $("loginSubmit").innerHTML='<span class="spinner"></span> Signing in…';
-  $("loginError").classList.add("hidden");
-  state.token=token;
-  try{
-    const st=await apiJSON("/admin/v1/status");
-    state.status=st;
-    if(token) localStorage.setItem("kaptanto_token",token); else localStorage.removeItem("kaptanto_token");
-    showApp();
-    toast("Signed in to "+location.host,"ok");
-    await refreshPage(state.page);
-  }catch(e){
-    state.token="";
-    localStorage.removeItem("kaptanto_token");
-    $("loginError").textContent = String(e.message)==="unauthorized" ? "Invalid admin token. Check --auth-token / KAPTANTO_AUTH_TOKEN and try again." : "Could not reach the admin API: "+e.message;
-    $("loginError").classList.remove("hidden");
-  }finally{
-    $("loginSubmit").disabled=false; $("loginSubmit").textContent="Sign in";
-  }
-});
-$("toggleToken").onclick=()=>{ const i=$("loginToken"); i.type=i.type==="password"?"text":"password"; $("toggleToken").textContent=i.type==="password"?"Show":"Hide"; };
-$("logoutBtn").onclick=()=>{ stopStream(); localStorage.removeItem("kaptanto_token"); state.token=""; state.initialized=false; state.status=null; state.metrics=null; state.tape=null; showLogin(""); };
-
-/* ---------- navigation ---------- */
-document.querySelectorAll(".nav-item").forEach(btn=>btn.onclick=()=>setPage(btn.dataset.page));
-document.querySelectorAll("[data-go]").forEach(btn=>btn.onclick=()=>setPage(btn.dataset.go));
-function setPage(page){
-  if(!pageMeta[page]) page="overview";
-  if(location.hash!=="#"+page) history.replaceState(null,"","#"+page);
-  state.page=page;
-  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
-  document.querySelectorAll(".page-section").forEach(s=>s.classList.toggle("active",s.id==="page-"+page));
-  $("pageTitle").textContent=pageMeta[page][0];
-  $("pageSubtitle").textContent=pageMeta[page][1];
-  if(page==="events") ensureStream();
-  refreshPage(page);
-}
-
-/* ---------- metrics ---------- */
-function parseMetrics(text){
-  const out={eventsTotal:0,capturedTotal:0,dlqDepth:0,dlqEvents:0,actionPending:0,actionEmitted:0,mcpActive:0,mcpCalls:0,
-    tables:{},capturedTables:{},lag:{},sourceLag:{},errors:{},actionsMatched:{},actionsSkipped:{},actionsEmitted:{}};
-  for(const line of String(text||"").split("\n")){
-    const t=line.trim(); if(!t||t.startsWith("#")) continue;
-    const sp=t.lastIndexOf(" "); if(sp<0) continue;
-    const metric=t.slice(0,sp), val=parseFloat(t.slice(sp+1)); if(Number.isNaN(val)) continue;
-    const bi=metric.indexOf("{"); const name=bi<0?metric:metric.slice(0,bi); const labels={};
-    if(bi>=0){ const inner=metric.slice(bi+1,metric.lastIndexOf("}")); const re=/([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"/g; let m; while((m=re.exec(inner))) labels[m[1]]=m[2].replace(/\\"/g,'"'); }
-    switch(name){
-      case "kaptanto_events_delivered_total": out.eventsTotal+=val; out.tables[labels.table||labels.consumer||"(unknown)"]=(out.tables[labels.table||labels.consumer||"(unknown)"]||0)+val; break;
-      case "kaptanto_events_captured_total": out.capturedTotal+=val; out.capturedTables[labels.table||"(unknown)"]=(out.capturedTables[labels.table||"(unknown)"]||0)+val; break;
-      case "kaptanto_dlq_depth": out.dlqDepth=val; break;
-      case "kaptanto_dlq_events_total": out.dlqEvents+=val; break;
-      case "kaptanto_action_pending": out.actionPending=val; break;
-      case "kaptanto_action_window_emitted_total": out.actionEmitted+=val; out.actionsEmitted[labels.consumer]=(out.actionsEmitted[labels.consumer]||0)+val; break;
-      case "kaptanto_action_events_matched_total": out.actionsMatched[labels.consumer]=(out.actionsMatched[labels.consumer]||0)+val; break;
-      case "kaptanto_action_events_skipped_total": out.actionsSkipped[labels.consumer]=(out.actionsSkipped[labels.consumer]||0)+val; break;
-      case "mcp_wait_active": out.mcpActive=val; break;
-      case "mcp_wait_calls_total": out.mcpCalls+=val; break;
-      case "kaptanto_consumer_lag_events": out.lag[labels.consumer]=(out.lag[labels.consumer]||0)+val; break;
-      case "kaptanto_source_lag_bytes": out.sourceLag[labels.source]=(out.sourceLag[labels.source]||0)+val; break;
-      case "kaptanto_errors_total": { const k=(labels.consumer||"")+":"+(labels.kind||""); out.errors[k]=(out.errors[k]||0)+val; break; }
-    }
-  }
-  return out;
-}
-function sumMap(o){ return Object.values(o||{}).reduce((a,b)=>a+Number(b||0),0); }
-function maxMap(o){ const v=Object.values(o||{}).map(Number); return v.length?Math.max(...v):0; }
-
-/* ---------- polling ---------- */
-let pollTimer=null;
-function startPolling(){
-  if(pollTimer) clearInterval(pollTimer);
-  pollTimer=setInterval(async()=>{
-    if(document.hidden) return;
-    await refreshPage(state.page, true);
-  }, 3000);
-  setInterval(updateLiveAge, 1000);
-}
-function updateLiveAge(){
-  if(!state.lastUpdated) return;
-  $("lastUpdated").textContent=relTime(state.lastUpdated);
-  $("sideUptime").textContent=state.status?("up "+formatUptime(state.status.uptime_seconds)):"—";
-}
-function formatUptime(sec){
-  sec=Number(sec||0); if(sec<60) return sec+"s"; if(sec<3600) return Math.floor(sec/60)+"m"; if(sec<86400) return Math.floor(sec/3600)+"h "+Math.floor((sec%3600)/60)+"m"; return Math.floor(sec/86400)+"d "+Math.floor((sec%86400)/3600)+"h";
-}
-async function refreshShell(){
-  const [st, metricsText] = await Promise.all([apiJSON("/admin/v1/status"), api("/admin/v1/metrics").then(r=>r.text()).catch(()=>"")]);
-  state.status=st;
-  state.metrics=parseMetrics(metricsText);
-  renderDlqNav(state.metrics);
-}
-async function refreshPage(page, quiet=false){
-  try{
-    if(page!=="overview") await refreshShell();
-    if(page==="overview") await refreshOverview(quiet);
-    else if(page==="events"){ /* stream driven */ }
-    else if(page==="tape") await refreshTape(quiet);
-    else if(page==="replay") await refreshReplay(quiet);
-    else if(page==="audit"){ /* manual */ }
-    else if(page==="dlq") await refreshDLQ(quiet);
-    else if(page==="actions") await refreshActions(quiet);
-    else if(page==="doctor"){ /* manual */ }
-    state.lastUpdated=Date.now();
-    updateLiveAge();
-    setConnection(true);
-  }catch(e){
-    if(String(e.message)==="unauthorized") return;
-    setConnection(false,e.message);
-    if(!quiet) toast("Refresh failed: "+e.message,"err");
-  }
-}
-function setConnection(ok,msg){
-  $("sideStatusDot").className="dot "+(ok?"ok":"err");
-  $("sideStatusText").textContent=ok?"Connected":(msg||"Disconnected");
-  $("sideUptime").textContent=state.status?("up "+formatUptime(state.status.uptime_seconds)):"—";
-  $("livePill").innerHTML='<span class="pulse" style="'+(ok?'':'background:var(--red)')+'"></span>'+(ok?"Live":"Offline")+' · <span id="lastUpdated">'+esc(state.lastUpdated?relTime(state.lastUpdated):"never")+'</span>';
-}
-
-/* ---------- overview ---------- */
-async function refreshOverview(quiet){
-  const [status, metricsText, tape, health] = await Promise.all([
-    apiJSON("/admin/v1/status"),
-    api("/admin/v1/metrics").then(r=>r.text()).catch(()=>""),
-    apiJSON("/admin/v1/tape").catch(()=>null),
-    api("/admin/v1/health").then(()=>true).catch(()=>false),
-  ]);
-  state.status=status; state.tape=tape;
-  const m=parseMetrics(metricsText);
-  const now=Date.now();
-  if(state.lastEventsTotal!==null && state.lastEventsAt){
-    const dt=Math.max(0.25,(now-state.lastEventsAt)/1000);
-    const rate=Math.max(0,(m.eventsTotal-state.lastEventsTotal)/dt);
-    m.rate=rate;
-    state.history.push({t:now,rate});
-    if(state.history.length>60) state.history.shift();
-  } else { m.rate=0; state.history.push({t:now,rate:0}); }
-  state.lastEventsTotal=m.eventsTotal; state.lastEventsAt=now; state.metrics=m;
-  renderOverview(status,m,tape,health);
-  renderDlqNav(m);
-}
-function metricValue(id,value,sub,cls){
-  const el=$(id); el.className="metric"+(cls?" "+cls:"");
-  el.querySelector(".m-value").textContent=value;
-  if(sub) el.querySelector(".m-sub").textContent=sub;
-}
-function renderOverview(status,m,tape,health){
-  const cfg=status.config||{}; const source=String(status.source_type||"database"); const output=String(status.output||"—");
-  const lagMax=maxMap(m.lag), errTotal=sumMap(m.errors), dlq=Math.max(m.dlqDepth||0,0);
-  const unhealthy=!health; const problems=[];
-  if(!health) problems.push("health probe is failing");
-  if(lagMax>0) problems.push(fmt(lagMax)+" events of consumer lag");
-  if(dlq>0) problems.push(fmt(dlq)+" dead-lettered events");
-  if(errTotal>0) problems.push(fmt(errTotal)+" delivery errors");
-  const banner=$("overviewBanner");
-  banner.className="status-banner"+(unhealthy||dlq>0?" err":(problems.length?" warn":""));
-  const icon=banner.querySelector(".status-icon");
-  const title=banner.querySelector(".status-copy h2");
-  const desc=banner.querySelector(".status-copy p");
-  if(unhealthy){ icon.textContent="!"; title.textContent="Kaptanto needs attention"; desc.textContent="The health endpoint reports a problem. Run the doctor and inspect the pipeline logs before relying on this instance."; }
-  else if(dlq>0){ icon.textContent="!"; title.textContent="Delivery is blocked for some events"; desc.textContent=fmt(dlq)+" event(s) are in the dead-letter queue. Inspect them, fix the downstream error, then replay them from Dead letters."; }
-  else if(lagMax>0){ icon.textContent="•"; title.textContent="Capture is running; consumers are catching up"; desc.textContent="The source is being captured, but one or more consumers are behind by up to "+fmt(lagMax)+" events. Check the consumers panel below."; }
-  else { icon.textContent="✓"; title.textContent="Capture is healthy"; desc.textContent="Kaptanto is tailing the "+source+" change stream and delivering in order to "+output+". The durable tape holds "+fmt(tape?.events||0)+" retained events for rewind and replay."; }
-  const tags=[];
-  tags.push('<span class="tag ok">'+esc(source)+' source</span>');
-  tags.push('<span class="tag">'+esc(output)+' output</span>');
-  tags.push('<span class="tag">'+esc(status.retention||"—")+' retention</span>');
-  if(cfg.mcp_enabled) tags.push('<span class="tag">MCP :'+esc(cfg.mcp_port||"—")+'</span>');
-  if(cfg.cluster) tags.push('<span class="tag warn">cluster mode</span>');
-  if(status.hash_chain) tags.push('<span class="tag ok">audit chain on</span>');
-  $("overviewTags").innerHTML=tags.join("");
-
-  metricValue("metricEvents",fmt(m.eventsTotal), "changes acknowledged by consumers");
-  $("metricEventsRate").textContent=(m.rate||0).toFixed(1)+" /s";
-  metricValue("metricCaptured",fmt(m.capturedTotal),"durably written to the event tape");
-  metricValue("metricLag",fmt(lagMax),"highest lag across consumers",lagMax>0?"warn":"ok");
-  metricValue("metricDlq",fmt(dlq),"parked events awaiting replay",dlq>0?"err":"ok");
-  metricValue("metricActions",fmt(m.actionPending),"durable debounce windows pending");
-  metricValue("metricMcp",fmt(m.mcpActive),"agents waiting on wait_for_change");
-  metricValue("metricErrors",fmt(errTotal),"delivery / sink errors",errTotal>0?"warn":"ok");
-  metricValue("metricRetained",fmt(tape?.events||0),"available for rewind + replay");
-  $("metricRetention").textContent=status.retention||"—";
-  $("throughputRate").textContent=(m.rate||0).toFixed(1)+" /s";
-  $("topologyHealth").textContent=unhealthy?"degraded":(problems.length?"attention":"healthy");
-  $("topologyHealth").className="badge "+(unhealthy?"err":(problems.length?"warn":"ok"));
-  renderTopology(status,m,tape);
-  renderTables(m,tape);
-  renderConsumers(m);
-  renderAlerts(m,tape,health);
-  drawChart();
-}
-function renderTopology(status,m,tape){
-  const cfg=status.config||{};
-  const tables=(cfg.tables||[]).length;
-  const source=String(status.source_type||"database");
-  const output=String(status.output||"—");
-  const chain=status.hash_chain?("chain · "+fmt(status.chain_tips||0)+" tips"):"no audit chain";
-  const actions=(state.actions||[]).length || cfg.actions_count || 0;
-  $("topology").innerHTML=
-    '<div class="topo-row">'+
-      '<div class="topo-card"><div class="k">Source</div><div class="v">'+esc(source)+'</div><div class="s">'+(cfg.all_tables?"all tables":esc(tables+" configured table(s)"))+'<br>wal / change stream</div></div>'+
-      '<div class="topo-arrow">→</div>'+
-      '<div class="topo-card topo-core"><div class="k">Kaptanto core</div><div class="v">durable event tape</div><div class="s">'+esc(chain)+'<br>'+esc(status.retention||"—")+' retention</div></div>'+
-      '<div class="topo-arrow">→</div>'+
-      '<div class="topo-card"><div class="k">Primary output</div><div class="v">'+esc(output)+'</div><div class="s">'+esc((m.rate||0).toFixed(1))+' events/s<br>'+esc(fmt(m.eventsTotal))+' delivered</div></div>'+
-    '</div>'+
-    '<div class="topo-row">'+
-      '<div class="topo-card"><div class="k">Actions</div><div class="v">'+esc(actions)+' rule(s)</div><div class="s">'+esc(fmt(m.actionPending))+' pending · '+esc(fmt(m.actionEmitted))+' emitted</div></div>'+
-      '<div class="topo-card"><div class="k">Agents</div><div class="v">MCP '+(cfg.mcp_enabled?"enabled":"off")+'</div><div class="s">'+esc(fmt(m.mcpActive))+' waiting · '+esc(fmt(m.mcpCalls))+' calls</div></div>'+
-      '<div class="topo-card"><div class="k">Tape</div><div class="v">'+esc(fmt(tape?.events||0))+' events</div><div class="s">'+esc(tape?.earliest?fmtDate(tape.earliest)+" → "+fmtDate(tape.latest):"waiting for data")+'</div></div>'+
-    '</div>';
-}
-function normalizedTableMaps(m,tape){
-  const all=new Set([...Object.keys(m.tables||{}),...Object.keys(m.capturedTables||{}),...Object.keys(tape?.tables||{})]);
-  const bareToQualified=new Map();
-  for(const name of all){
-    if(!name.includes(".")) continue;
-    const bare=name.split(".").pop();
-    if(!bareToQualified.has(bare)) bareToQualified.set(bare,name);
-    else if(bareToQualified.get(bare)!==name) bareToQualified.set(bare,null);
-  }
-  const norm=name=>name.includes(".")?name:(bareToQualified.get(name)||name);
-  const delivered={},captured={},tapeTables={};
-  for(const [k,v] of Object.entries(m.tables||{})){ const n=norm(k); delivered[n]=(delivered[n]||0)+Number(v||0); }
-  for(const [k,v] of Object.entries(m.capturedTables||{})){ const n=norm(k); captured[n]=(captured[n]||0)+Number(v||0); }
-  for(const [k,v] of Object.entries(tape?.tables||{})){ tapeTables[norm(k)]=v; }
-  return {delivered,captured,tapeTables};
-}
-function renderTables(m,tape){
-  const maps=normalizedTableMaps(m,tape);
-  const names=new Set([...Object.keys(maps.delivered),...Object.keys(maps.captured),...Object.keys(maps.tapeTables)]);
-  const rows=[...names].sort().map(name=>{
-    const cov=maps.tapeTables[name]||{};
-    return '<tr><td>'+esc(name)+'</td><td class="num">'+fmt(maps.captured[name]||0)+'</td><td class="num">'+fmt(maps.delivered[name]||0)+'</td><td class="num">'+fmt(cov.events||0)+'</td><td>'+(cov.snapshot_complete?badge("complete","ok"):badge("partial","warn"))+'</td><td class="small muted">'+esc(cov.earliest?relTime(cov.earliest):"—")+'</td></tr>';
-  }).join("");
-  $("overviewTables").innerHTML='<table><thead><tr><th>Table</th><th>Captured</th><th>Delivered</th><th>Tape</th><th>Snapshot</th><th>Latest</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6"><div class="empty">No table activity yet.</div></td></tr>')+'</tbody></table>';
-}
-function renderConsumers(m){
-  const names=new Set([...Object.keys(m.lag||{}),...Object.keys(m.sourceLag||{})]);
-  const rows=[...names].sort().map(name=>{
-    const lag=Number(m.lag?.[name]||0);
-    const stateBadge=lag===0?badge("caught up","ok"):badge(fmt(lag)+" behind","warn");
-    return '<tr><td>'+esc(name||"(unlabeled)")+'</td><td class="num">'+fmt(lag)+'</td><td>'+stateBadge+'</td></tr>';
-  }).join("");
-  const sourceRows=Object.entries(m.sourceLag||{}).sort().map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="num">'+fmt(v)+' B</td><td>'+badge("source lag","info")+'</td></tr>').join("");
-  $("overviewConsumers").innerHTML='<table><thead><tr><th>Consumer</th><th>Lag</th><th>State</th></tr></thead><tbody>'+(rows||sourceRows||'<tr><td colspan="3"><div class="empty">No consumer lag reported yet.</div></td></tr>')+'</tbody></table>';
-}
-function renderAlerts(m,tape,health){
-  const alerts=[];
-  if(!health) alerts.push(["err","Health probe failing","The /healthz endpoint is unhealthy. Run Doctor and check the pipeline logs."]);
-  if(Number(m.dlqDepth)>0) alerts.push(["err",fmt(m.dlqDepth)+" dead-lettered event(s)","Open Dead letters to inspect and replay them."]);
-  const lagMax=maxMap(m.lag);
-  if(lagMax>0) alerts.push(["warn","Consumer lag: "+fmt(lagMax)+" events","A consumer is behind the tape head. Check its connectivity and throughput."]);
-  const errTotal=sumMap(m.errors);
-  if(errTotal>0) alerts.push(["warn",fmt(errTotal)+" error counter increment(s)","Inspect the metrics or logs for the affected consumer."]);
-  if(tape && Number(tape.events)===0) alerts.push(["warn","Tape is empty","No retained events yet; changes will appear after the source produces activity."]);
-  if(!state.verify) alerts.push(["info","Audit not verified in this session","Run verification to check the hash chain and signed checkpoints."]);
-  $("overviewAlerts").innerHTML=alerts.length?alerts.map(([k,t,d])=>'<div class="alert-item"><span class="dot '+k+'"></span><div><strong>'+esc(t)+'</strong><small>'+esc(d)+'</small></div></div>').join(""):'<div class="alert-item"><span class="dot ok"></span><div><strong>Nothing needs attention</strong><small>All live indicators are clear. The tape, consumers, actions, and dead-letter queue are healthy.</small></div></div>';
-}
-function drawChart(){
-  const c=$("throughputChart"); if(!c) return;
-  const dpr=window.devicePixelRatio||1; const rect=c.getBoundingClientRect();
-  if(rect.width<10) return;
-  c.width=Math.floor(rect.width*dpr); c.height=Math.floor(170*dpr);
-  const ctx=c.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
-  const w=rect.width,h=170,pad=8; ctx.clearRect(0,0,w,h);
-  ctx.strokeStyle="rgba(255,255,255,.06)"; ctx.lineWidth=1;
-  for(let i=1;i<4;i++){ const y=pad+(h-pad*2)*i/4; ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(w-pad,y); ctx.stroke(); }
-  const data=state.history.slice(-60); if(!data.length) return;
-  if(data.length<2){ ctx.fillStyle="rgba(141,161,168,.55)"; ctx.font="11px "+getComputedStyle(document.body).fontFamily; ctx.fillText("Waiting for the first delivery samples…", pad+4, h/2); return; }
-  const max=Math.max(1,...data.map(d=>d.rate));
-  const xs=i=>pad+(w-pad*2)*(data.length<=1?0:i/(data.length-1));
-  const ys=v=>h-pad-(h-pad*2)*(v/max);
-  const grad=ctx.createLinearGradient(0,pad,0,h-pad); grad.addColorStop(0,"rgba(0,229,153,.22)"); grad.addColorStop(1,"rgba(0,229,153,0)");
-  ctx.beginPath(); ctx.moveTo(xs(0),h-pad);
-  data.forEach((d,i)=>ctx.lineTo(xs(i),ys(d.rate)));
-  ctx.lineTo(xs(data.length-1),h-pad); ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
-  ctx.beginPath(); data.forEach((d,i)=>{ i?ctx.lineTo(xs(i),ys(d.rate)):ctx.moveTo(xs(i),ys(d.rate)); });
-  ctx.strokeStyle="#00e599"; ctx.lineWidth=1.7; ctx.stroke();
-  ctx.fillStyle="#00e599"; const last=data[data.length-1]; ctx.beginPath(); ctx.arc(xs(data.length-1),ys(last.rate),2.5,0,Math.PI*2); ctx.fill();
-}
-
-/* ---------- live stream ---------- */
-function ensureStream(){ if(!state.stream.active) startStream(); }
-function streamStateLabel(){
-  const el=$("streamState");
-  if(state.stream.active){ el.className="stream-state live"; el.textContent="live"; }
-  else { el.className="stream-state stopped"; el.textContent="stopped"; }
-}
-async function startStream(){
-  if(state.stream.active) return;
-  stopStream();
-  const params=new URLSearchParams();
-  params.set("consumer",$("streamConsumer").value.trim()||"dashboard");
-  const tables=$("streamTables").value.trim(); if(tables) params.set("tables",tables);
-  const ops=$("streamOps").value.trim(); if(ops) params.set("operations",ops);
-  const ac=new AbortController(); state.stream.abort=ac; state.stream.active=true; streamStateLabel();
-  $("streamToggle").textContent="Stop stream";
-  try{
-    const res=await fetch("/admin/v1/stream?"+params.toString(),{headers:apiHeaders(),signal:ac.signal});
-    if(res.status===401){ showLogin("Your session expired."); return; }
-    if(!res.ok) throw new Error("HTTP "+res.status);
-    const reader=res.body.getReader(); const dec=new TextDecoder(); let buf="";
-    while(true){
-      const {value,done}=await reader.read(); if(done) break;
-      buf+=dec.decode(value,{stream:true});
-      let idx;
-      while((idx=buf.indexOf("\n\n"))>=0){
-        const frame=buf.slice(0,idx); buf=buf.slice(idx+2);
-        const dataLines=frame.split("\n").filter(l=>l.startsWith("data:")).map(l=>l.slice(5).trimStart());
-        if(!dataLines.length) continue;
-        try{ addEvent(JSON.parse(dataLines.join("\n"))); }catch(_){}
-      }
-    }
-  }catch(e){
-    if(e.name!=="AbortError"){ toast("Stream error: "+e.message,"err"); }
-  }finally{
-    if(state.stream.abort===ac){ state.stream.active=false; state.stream.abort=null; streamStateLabel(); $("streamToggle").textContent="Start stream"; }
-  }
-}
-function stopStream(){
-  if(state.stream.abort){ state.stream.abort.abort(); state.stream.abort=null; }
-  state.stream.active=false; streamStateLabel(); $("streamToggle").textContent="Start stream";
-}
-$("streamToggle").onclick=()=>state.stream.active?stopStream():startStream();
-$("streamClear").onclick=()=>{ state.stream.events=[]; state.stream.selected=null; renderEvents(); $("eventJson").textContent="Select an event from the stream to inspect its full ChangeEvent payload."; };
-function addEvent(ev){
-  state.stream.events.unshift(ev); if(state.stream.events.length>200) state.stream.events.length=200;
-  renderEvents();
-}
-function renderEvents(){
-  const rows=state.stream.events.map((ev,i)=>{
-    const e=ev.event||ev; const key=JSON.stringify(e.key||{}); const after=e.operation==="delete"?e.before:e.after;
-    const summary=after?JSON.stringify(after):"";
-    return '<tr class="rowlink '+(state.stream.selected===i?"selected":"")+'" data-idx="'+i+'"><td class="small muted">'+esc(String(e.timestamp||"").replace("T"," ").slice(0,19))+'</td><td>'+esc((e.schema?e.schema+'.':'')+(e.table||''))+'</td><td><span class="op op-'+esc(e.operation||"")+'">'+esc(e.operation||"")+'</span></td><td class="mono small">'+esc(short(key,38))+'</td><td class="ev-summary">'+esc(summary)+'</td></tr>';
-  }).join("");
-  $("eventsBody").innerHTML=rows;
-  $("eventsEmpty").style.display=state.stream.events.length?"none":"block";
-  $("streamCount").textContent=fmt(state.stream.events.length)+" events";
-  streamStateLabel();
-}
-$("eventsBody").addEventListener("click",(e)=>{
-  const tr=e.target.closest("tr[data-idx]"); if(!tr) return;
-  state.stream.selected=Number(tr.dataset.idx); renderEvents();
-  const ev=state.stream.events[state.stream.selected]; $("eventJson").textContent=JSON.stringify(ev.event||ev,null,2);
-});
-$("copyEvent").onclick=()=>copyText($("eventJson").textContent);
-
-/* ---------- tape + rewind ---------- */
-async function refreshTape(quiet){
-  const t=await apiJSON("/admin/v1/tape"); state.tape=t;
-  $("tapeBadge").textContent=fmt(t.events)+" retained"; $("tapeBadge").className="badge "+(t.events?"ok":"warn");
-  $("tapeSummary").innerHTML=[
-    ["Retained events",fmt(t.events)],["Earliest",t.earliest?fmtDate(t.earliest):"—"],["Latest",t.latest?fmtDate(t.latest):"—"],["Retention",t.retention||"—"],
-    ["Hash chain",t.hash_chain?"enabled":"unavailable"],["Partitions",fmt(t.partitions||64)],["Chain root",short(t.chain_root_hash||"—",18)],["Checkpoint file",t.checkpoint_file?short(t.checkpoint_file,28):"—"]
-  ].map(([k,v])=>'<div class="item"><div class="k">'+esc(k)+'</div><div class="v" title="'+esc(v)+'">'+esc(v)+'</div></div>').join("");
-  const names=Object.keys(t.tables||{}).sort();
-  const rows=names.map(name=>{ const c=t.tables[name]; return '<tr><td>'+esc(name)+'</td><td class="num">'+fmt(c.events)+'</td><td class="num">'+fmt(c.snapshot_rows)+'</td><td>'+(c.snapshot_complete?badge("complete","ok"):badge("partial","warn"))+'</td><td class="small muted">'+esc(c.earliest?relTime(c.earliest):"—")+'</td><td class="small muted">'+esc(c.latest?relTime(c.latest):"—")+'</td></tr>'; }).join("");
-  $("tapeTables").innerHTML='<table><thead><tr><th>Table</th><th>Events</th><th>Snapshot rows</th><th>Snapshot</th><th>Earliest</th><th>Latest</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6"><div class="empty">No table coverage yet.</div></td></tr>')+'</tbody></table>';
-}
-function rewindParams(format){
-  const q=new URLSearchParams(); q.set("table",$("rewindTable").value.trim()); q.set("at",$("rewindAt").value.trim()); q.set("format",format);
-  if($("rewindKey").value.trim()) q.set("key",$("rewindKey").value.trim());
-  if($("rewindPartial").checked) q.set("allow_partial","1");
-  return q;
-}
-$("rewindPreview").onclick=()=>runRewindPreview("jsonl");
-$("rewindSQL").onclick=()=>runRewindPreview("sql");
-async function runRewindPreview(format){
-  const table=$("rewindTable").value.trim(); if(!table){ toast("Enter a table to rewind","warn"); return; }
-  $("rewindOut").textContent="Loading preview…";
-  try{
-    const res=await api("/admin/v1/rewind?"+rewindParams(format).toString());
-    const text=await res.text();
-    const meta="tape coverage: "+(res.headers.get("X-Kaptanto-Tape-Earliest")||"?")+" → "+(res.headers.get("X-Kaptanto-Tape-Latest")||"?")+"\nsnapshot complete: "+(res.headers.get("X-Kaptanto-Table-Snapshot-Complete")||"?")+"\n\n";
-    $("rewindOut").textContent=meta+(text||"(no rows)");
-    toast("Rewind preview ready","ok");
-  }catch(e){ $("rewindOut").textContent="Error: "+e.message; toast("Rewind preview failed: "+e.message,"err"); }
-}
-$("rewindApply").onclick=()=>{
-  const table=$("rewindTable").value.trim(), at=$("rewindAt").value.trim(), dsn=$("rewindDSN").value.trim();
-  if(!table||!at||!dsn){ toast("Table, time, and target DSN are required to apply","warn"); return; }
-  if($("rewindSync").checked && !$("rewindYes").checked){ toast("Sync deletes requires the destructive confirmation checkbox","warn"); return; }
-  openModal({
-    title:"Apply rewind to target database?",
-    body:'<p>This will reconstruct <strong>'+esc(table)+'</strong> as of <strong>'+esc(at)+'</strong> and execute the changes on the target Postgres in one transaction.</p><p style="margin-top:8px">'+(($("rewindSync").checked)?"<span class=\"badge warn\">sync deletes enabled</span> Live rows absent from the reconstructed state will be deleted.":"Only reconstructed rows are upserted; live rows are not deleted.")+'</p>',
-    confirm:"Apply changes", danger:true,
-    onConfirm:async()=>{
-      const body={table,at,key:$("rewindKey").value.trim(),allow_partial:$("rewindPartial").checked,sync_deletes:$("rewindSync").checked,yes:$("rewindYes").checked,target_dsn:dsn};
-      $("rewindOut").textContent="Applying rewind…";
-      const out=await apiJSON("/admin/v1/rewind/apply",{method:"POST",body});
-      $("rewindOut").textContent=JSON.stringify(out,null,2);
-      toast("Rewind applied: "+out.summary.upserts+" upserts, "+out.summary.deletes+" deletes","ok");
-      refreshTape(true).catch(()=>{});
-    }
-  });
-};
-$("copyRewind").onclick=()=>copyText($("rewindOut").textContent);
-$("tapeRefresh").onclick=()=>refreshTape(false).then(()=>toast("Tape coverage refreshed","ok")).catch(e=>toast(e.message,"err"));
-
-/* ---------- replay ---------- */
-$("replayTarget").onchange=()=>$("replayCustomWrap").classList.toggle("hidden",$("replayTarget").value!=="custom");
-$("replaySubmit").onclick=async()=>{
-  const targetSel=$("replayTarget").value;
-  let target=targetSel==="custom"?("action:"+$("replayCustom").value.trim()):targetSel;
-  if(targetSel==="custom"&&!$("replayCustom").value.trim()){ toast("Enter the action name","warn"); return; }
-  const split=s=>s.split(",").map(x=>x.trim()).filter(Boolean);
-  const req={from:$("replayFrom").value.trim(),to:$("replayTo").value.trim(),tables:split($("replayTables").value),operations:split($("replayOps").value),target,dry_run:$("replayDry").checked,continue_on_error:$("replayContinue").checked};
-  const btn=$("replaySubmit"); btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Starting…';
-  try{ const st=await apiJSON("/admin/v1/replay",{method:"POST",body:req}); toast("Replay job queued: "+short(st.id,8),"ok"); await refreshReplay(true); }
-  catch(e){ toast("Replay failed to start: "+e.message,"err"); }
-  finally{ btn.disabled=false; btn.textContent="Start replay"; }
-};
-async function refreshReplay(quiet){
-  const data=await apiJSON("/admin/v1/replays"); state.replayJobs=data.replays||[];
-  $("replayJobCount").textContent=fmt(state.replayJobs.length);
-  const rows=state.replayJobs.slice().reverse().map(j=>{
-    const active=j.status==="queued"||j.status==="running";
-    const cls=j.status==="succeeded"?"ok":(j.status==="failed"?"err":(active?"warn":"neutral"));
-    return '<tr><td class="mono small">'+esc(short(j.id,10))+'</td><td>'+badge(j.status,cls)+'</td><td>'+esc(j.request.target||"primary")+'</td><td class="num">'+fmt(j.scanned)+'</td><td class="num">'+fmt(j.matched)+'</td><td class="num">'+fmt(j.delivered)+'</td><td class="num">'+fmt(j.errors)+'</td><td class="small muted">'+esc(j.error||"—")+'</td><td>'+(active?'<button class="btn sm danger" data-cancel="'+esc(j.id)+'">Cancel</button>':'')+'</td></tr>';
-  }).join("");
-  $("replayJobs").innerHTML='<table><thead><tr><th>Job</th><th>Status</th><th>Target</th><th>Scanned</th><th>Matched</th><th>Delivered</th><th>Errors</th><th>Error</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="9"><div class="empty">No replay jobs yet. Start one above to re-deliver retained changes.</div></td></tr>')+'</tbody></table>';
-}
-$("replayJobs").addEventListener("click",async(e)=>{
-  const id=e.target.dataset?.cancel; if(!id) return;
-  try{ await apiJSON("/admin/v1/replays/"+id+"/cancel",{method:"POST"}); toast("Cancel requested","warn"); await refreshReplay(true); }
-  catch(err){ toast("Cancel failed: "+err.message,"err"); }
-});
-$("replayRefresh").onclick=()=>refreshReplay(false).then(()=>toast("Replay jobs refreshed","ok")).catch(e=>toast(e.message,"err"));
-
-/* ---------- audit ---------- */
-$("verifyRun").onclick=runVerify;
-async function runVerify(){
-  const btn=$("verifyRun"); btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Verifying…';
-  $("auditTitle").textContent="Verification in progress…"; $("auditBadge").textContent="running"; $("auditBadge").className="badge warn";
-  try{
-    const v=await apiJSON("/admin/v1/verify"); state.verify=v;
-    $("auditBadge").textContent=v.ok?"verified":"failed"; $("auditBadge").className="badge "+(v.ok?"ok":"err");
-    $("auditTitle").textContent=v.ok?"Tape verified":"Verification failed";
-    $("auditDesc").textContent=v.ok?"The retained event chain matches its hashes and signed checkpoints.":("Verification found problems: "+(v.error||"check the report below."));
-    $("auditMetrics").innerHTML=[
-      ["Chain checked",v.chain?fmt(v.chain.checked):"—"],["Mismatches",v.chain?fmt(v.chain.mismatches?.length||0):"—"],["Checkpoints",fmt(v.checkpoints_checked||0)],["Issues",fmt(v.issues?.length||0)]
-    ].map(([k,vv])=>'<div class="item"><div class="k">'+esc(k)+'</div><div class="v">'+esc(vv)+'</div></div>').join("");
-    const issues=[...(v.chain?.mismatches||[]),...(v.issues||[])];
-    $("auditIssues").innerHTML=issues.length?'<table><thead><tr><th>Partition</th><th>Seq</th><th>Kind</th><th>Detail</th></tr></thead><tbody>'+issues.map(i=>'<tr><td class="num">'+esc(i.partition??"—")+'</td><td class="num">'+esc(i.seq??"—")+'</td><td>'+badge(i.kind,"err")+'</td><td class="small">'+esc(i.detail||"—")+'</td></tr>').join("")+'</tbody></table>':'<div class="empty"><strong>No issues</strong>The verified range is intact.</div>';
-    $("auditRaw").textContent=JSON.stringify(v,null,2);
-    toast(v.ok?"Verification passed":"Verification failed",v.ok?"ok":"err");
-    if(!v.ok) setPage("audit");
-  }catch(e){ $("auditBadge").textContent="error"; $("auditBadge").className="badge err"; $("auditTitle").textContent="Verification error"; $("auditDesc").textContent=e.message; toast("Verify failed: "+e.message,"err"); }
-  finally{ btn.disabled=false; btn.textContent="Run verification"; }
-}
-$("copyVerify").onclick=()=>copyText($("auditRaw").textContent);
-$("quickVerify").onclick=()=>{ setPage("audit"); runVerify(); };
-
-/* ---------- DLQ ---------- */
-async function refreshDLQ(quiet){
-  const data=await apiJSON("/admin/v1/dlq?limit=200"); state.dlq=data.entries||[];
-  $("navDlqCount").textContent=state.dlq.length; $("navDlqCount").className="nav-badge"+(state.dlq.length?" warn":"");
-  $("dlqCount").textContent=fmt(state.dlq.length); $("dlqCount").className="badge "+(state.dlq.length?"warn":"ok");
-  const rows=state.dlq.map((e,i)=>'<tr class="rowlink '+(state.dlqSelected===e.id?"selected":"")+'" data-dlq="'+esc(e.id)+'"><td class="mono small">'+esc(short(e.id,10))+'</td><td>'+esc(e.consumer_id||"—")+'</td><td>'+esc(e.table||"—")+'</td><td class="num">'+esc(e.attempts??"—")+'</td><td class="small">'+esc(short(e.reason||"",80))+'</td><td class="small muted">'+esc(relTime(e.created_at))+'</td></tr>').join("");
-  $("dlqBody").innerHTML=rows; $("dlqEmpty").style.display=state.dlq.length?"none":"block";
-  if(state.dlqSelected){ const e=state.dlq.find(x=>x.id===state.dlqSelected); if(e) renderDlqDetail(e); else state.dlqSelected=null; }
-}
-function renderDlqNav(m){ const n=Math.max(Number(m.dlqDepth||0),state.dlq?.length||0); $("navDlqCount").textContent=n; $("navDlqCount").className="nav-badge"+(n?" warn":""); }
-function renderDlqDetail(e){
-  state.dlqSelected=e.id; $("dlqSelectedId").textContent=short(e.id,16);
-  $("dlqPayload").textContent=JSON.stringify(e,null,2);
-  document.querySelectorAll("[data-dlq]").forEach(tr=>tr.classList.toggle("selected",tr.dataset.dlq===e.id));
-}
-$("dlqBody").addEventListener("click",e=>{ const tr=e.target.closest("[data-dlq]"); if(!tr) return; const entry=state.dlq.find(x=>x.id===tr.dataset.dlq); if(entry) renderDlqDetail(entry); });
-$("dlqTarget").onchange=()=>$("dlqCustomWrap").classList.toggle("hidden",$("dlqTarget").value!=="custom");
-$("dlqReplay").onclick=async()=>{
-  const e=state.dlq.find(x=>x.id===state.dlqSelected); if(!e){ toast("Select a dead-lettered entry first","warn"); return; }
-  let target=$("dlqTarget").value; if(target==="custom"){ const name=$("dlqCustom").value.trim(); if(!name){ toast("Enter the action name","warn"); return; } target="action:"+name; }
-  const btn=$("dlqReplay"); btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Replaying…';
-  try{ await apiJSON("/admin/v1/dlq/"+e.id+"/replay",{method:"POST",body:{target}}); toast("Dead letter replayed to "+target,"ok"); state.dlqSelected=null; $("dlqPayload").textContent="Select a dead-lettered event to inspect it."; $("dlqSelectedId").textContent="none selected"; await refreshDLQ(true); }
-  catch(err){ toast("Replay failed: "+err.message,"err"); }
-  finally{ btn.disabled=false; btn.textContent="Replay selected"; }
-};
-$("dlqDelete").onclick=()=>{
-  const e=state.dlq.find(x=>x.id===state.dlqSelected); if(!e){ toast("Select a dead-lettered entry first","warn"); return; }
-  openModal({title:"Delete dead-lettered event?",body:'<p>This permanently removes <strong>'+esc(short(e.id,14))+'</strong> from the dead-letter queue. It will not be replayed.</p>',confirm:"Delete entry",danger:true,onConfirm:async()=>{ await apiJSON("/admin/v1/dlq/"+e.id,{method:"DELETE"}); toast("Dead letter deleted","ok"); state.dlqSelected=null; await refreshDLQ(true); }});
-};
-$("dlqRefresh").onclick=()=>refreshDLQ(false).then(()=>toast("Dead letters refreshed","ok")).catch(e=>toast(e.message,"err"));
-
-/* ---------- actions ---------- */
-async function refreshActions(quiet){
-  const data=await apiJSON("/admin/v1/actions"); state.actions=data.actions||[];
-  const m=state.metrics||{};
-  $("actionsGrid").innerHTML=state.actions.length?state.actions.map(a=>{
-    const consumer="action:"+a.type+":"+a.name;
-    const matched=m.actionsMatched?.[consumer]||0, skipped=m.actionsSkipped?.[consumer]||0, emitted=m.actionsEmitted?.[consumer]||0;
-    const win=a.debounce?("debounce "+a.debounce+(a.max_wait?" / max "+a.max_wait:"")):(a.coalesce?("coalesce "+a.coalesce):"immediate");
-    const cond=[a.where?("where "+a.where):"",a.changed?.length?("changed "+a.changed.join(",")):""].filter(Boolean).join(" · ")||"all rows";
-    return '<div class="action-card"><div class="top"><div><div class="name">'+esc(a.name)+'</div><div class="type">'+esc(a.type)+'</div></div>'+badge(a.pending?fmt(a.pending)+" pending":"idle",a.pending?"warn":"ok")+'</div><div class="meta">'+badge(win,"info")+'<span class="badge neutral">'+esc((a.tables||[]).join(", ")||"all tables")+'</span><span class="badge neutral">'+esc((a.operations||[]).join(", ")||"all operations")+'</span></div><div class="desc">'+esc(cond)+'</div><div class="meta" style="margin-top:10px"><span class="badge neutral">matched '+fmt(matched)+'</span><span class="badge neutral">skipped '+fmt(skipped)+'</span><span class="badge neutral">emitted '+fmt(emitted)+'</span></div></div>';
-  }).join(""):'<div class="empty"><strong>No action rules configured</strong>Add actions to the YAML config to send Slack messages, call webhooks, or enqueue workflows.</div>';
-}
-$("actionsRefresh").onclick=()=>refreshActions(false).then(()=>toast("Action rules refreshed","ok")).catch(e=>toast(e.message,"err"));
-
-/* ---------- doctor ---------- */
-$("doctorRun").onclick=runDoctor;
-$("quickDoctor").onclick=()=>{ setPage("doctor"); runDoctor(); };
-async function runDoctor(){
-  const btn=$("doctorRun"); btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Running…';
-  $("doctorBadge").textContent="running"; $("doctorBadge").className="badge warn";
-  try{
-    const d=await apiJSON("/admin/v1/doctor"); state.doctor=d;
-    $("doctorBadge").textContent=d.ok?"ready":"blocking issues"; $("doctorBadge").className="badge "+(d.ok?"ok":"err");
-    $("doctorGrid").innerHTML=(d.items||[]).length?(d.items||[]).map(it=>'<div class="doctor-item '+esc(it.status)+'"><div class="status">'+esc(it.status)+'</div><div><div class="msg">'+esc(it.message)+'</div>'+(it.fix_sql?'<div class="fix codeblock">'+esc(it.fix_sql)+'</div>':'')+'</div></div>').join(""):'<div class="empty">No checks returned.</div>';
-    toast(d.ok?"Doctor: ready":"Doctor found blocking issues",d.ok?"ok":"err");
-  }catch(e){ $("doctorBadge").textContent="error"; $("doctorBadge").className="badge err"; $("doctorGrid").innerHTML='<div class="empty">'+esc(e.message)+'</div>'; toast("Doctor failed: "+e.message,"err"); }
-  finally{ btn.disabled=false; btn.textContent="Run doctor"; }
-}
-
-/* ---------- modal ---------- */
-function openModal({title,body,confirm="Confirm",danger=false,onConfirm}){
-  const root=$("modalRoot");
-  root.innerHTML='<div class="modal-backdrop"><div class="modal"><div class="modal-head"><h3>'+esc(title)+'</h3><button class="modal-close" aria-label="Close">×</button></div><div class="modal-body">'+body+'</div><div class="modal-actions"><button class="btn ghost" data-modal-cancel>Cancel</button><button class="btn '+(danger?"danger":"primary")+'" data-modal-confirm>'+esc(confirm)+'</button></div></div></div>';
-  const close=()=>{ root.innerHTML=""; };
-  root.querySelector(".modal-close").onclick=close; root.querySelector("[data-modal-cancel]").onclick=close;
-  root.querySelector(".modal-backdrop").addEventListener("click",e=>{ if(e.target.classList.contains("modal-backdrop")) close(); });
-  root.querySelector("[data-modal-confirm]").onclick=async()=>{ const b=root.querySelector("[data-modal-confirm]"); b.disabled=true; try{ await onConfirm(); close(); }catch(e){ toast(e.message,"err"); b.disabled=false; } };
-}
-
-/* ---------- misc ---------- */
-$("refreshBtn").onclick=()=>refreshPage(state.page).then(()=>toast("Dashboard refreshed","ok")).catch(()=>{});
-document.querySelectorAll("[data-refresh]").forEach(b=>b.onclick=()=>refreshPage(b.dataset.refresh));
-window.addEventListener("resize",()=>drawChart());
-bootstrap();
-</script>
-</body>
+    <script src="/dashboard/console.js"></script>
+  </body>
 </html>

@@ -78,3 +78,29 @@ and listener delivery logs in `lab/.runtime/listen/*.db`.
   only AMQP listener on `15673`.
 - Cluster mode (`--cluster` with multi-node NATS) is not part of this lab; the
   shared Postgres action-state store is covered by `internal/actionstate` tests.
+
+## Explore the running console
+
+After verification, open [Overview](http://127.0.0.1:17710/dashboard). The lab
+uses insecure local mode. In separate terminals at the repository root, run
+the admin console, metrics-only monitor and interactive listener as needed.
+
+```sh
+lab/.runtime/kaptanto tui --url http://127.0.0.1:17710
+lab/.runtime/kaptanto top --url http://127.0.0.1:17743
+lab/.runtime/kaptanto listen --tap http://127.0.0.1:17710 --consumer console-demo \
+  --forward http://127.0.0.1:19090/hook/console-demo --db lab/.runtime/listen/console-demo.db
+```
+
+Open Live events before generating a change. This command increments a seeded
+order in the local lab and can be repeated.
+
+```sh
+psql 'postgres://lab:lab@127.0.0.1:15432/appdb?sslmode=disable' \
+  -c 'UPDATE public.orders SET total = total + 1 WHERE id = 1 RETURNING *;'
+```
+
+See [console shortcuts](../docs/dvr-automation.md) for keyboard controls.
+Use `python3 lab/scripts/lab.py status` to inspect the lab. The `down`
+command stops processes and removes Compose volumes. Running `up` again
+resets lab runtime data and reseeds the databases.

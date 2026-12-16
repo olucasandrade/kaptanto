@@ -57,8 +57,11 @@ def http_json(url, method="GET", body=None, timeout=15):
     return json.loads(raw) if raw.strip() else {}
 
 
-def psql(dsn, sql):
-    p = subprocess.run(["psql", dsn, "-v", "ON_ERROR_STOP=1", "-tAc", sql],
+def psql(dsn, *statements):
+    args = ["psql", dsn, "-v", "ON_ERROR_STOP=1", "-tA"]
+    for sql in statements:
+        args.extend(["-c", sql])
+    p = subprocess.run(args,
                        capture_output=True, text=True, timeout=20)
     if p.returncode != 0:
         raise RuntimeError(f"psql failed: {p.stderr[-500:]}")
@@ -127,11 +130,13 @@ t_before = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M
 psql(APP_DSN, "INSERT INTO public.orders(id,status,total) VALUES (100,'new',100.00),(101,'new',101.00),(102,'new',102.00);")
 time.sleep(0.8)
 t_rewind_target = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-psql(APP_DSN, "UPDATE public.orders SET status='paid', total=112.00 WHERE id=102;")
-time.sleep(0.4)
-psql(APP_DSN, "UPDATE public.orders SET status='new', total=112.00 WHERE id=102;")
-time.sleep(0.4)
-psql(APP_DSN, "UPDATE public.orders SET status='paid', total=122.00 WHERE id=102;")
+# Keep separate commits within the 2s window even when spawning psql is slow.
+psql(APP_DSN,
+     "UPDATE public.orders SET status='paid', total=112.00 WHERE id=102;",
+     "SELECT pg_sleep(0.4);",
+     "UPDATE public.orders SET status='new', total=112.00 WHERE id=102;",
+     "SELECT pg_sleep(0.4);",
+     "UPDATE public.orders SET status='paid', total=122.00 WHERE id=102;")
 time.sleep(0.3)
 psql(APP_DSN, "UPDATE public.orders SET total=123.00 WHERE id=102;")
 time.sleep(0.3)
@@ -146,7 +151,11 @@ print("[lab-test] mutations issued; waiting for pipelines/sinks...", flush=True)
 # ---------------------------------------------------------------------------
 def t_dashboard_shell():
     st, html = http_req(ADMIN + "/dashboard")
-    assert st == 200 and "KAPTANTO" in html and "Live Stream" in html
+    assert st == 200 and 'id="page-events"' in html and 'id="loginForm"' in html
+    for asset, marker in [("console.js", "/admin/v1/status"), ("console.css", "@font-face")]:
+        assert f"/dashboard/{asset}" in html
+        code, content = http_req(ADMIN + "/dashboard/" + asset)
+        assert code == 200 and marker in content
     st2, html2 = http_req(ADMIN + "/admin/v1/status")
     assert st2 == 200 and json.loads(html2).get("ok") is True
     return "dashboard shell + admin status"
@@ -272,11 +281,13 @@ def t_billing_db():
 check("multi-database Postgres (billing DB)", t_billing_db)
 
 def t_mongo_crm():
+    assert http_req("http://127.0.0.1:17752/healthz")[0] == 200
     receiver_wait_has("/hook/mongo-crm", '"vip"')
     return "MongoDB crm.customers update captured"
 check("MongoDB source A (crm.customers)", t_mongo_crm)
 
 def t_mongo_analytics():
+    assert http_req("http://127.0.0.1:17753/healthz")[0] == 200
     receiver_wait_has("/hook/mongo-analytics", '"purchase"')
     return "MongoDB analytics.events insert captured"
 check("MongoDB source B (analytics.events)", t_mongo_analytics)

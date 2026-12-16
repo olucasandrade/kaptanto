@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
+	"time"
 
 	"golang.org/x/term"
 )
@@ -21,14 +21,24 @@ type Key struct {
 // StartKeys reads raw keypresses from r and emits decoded keys.
 func StartKeys(r io.Reader) <-chan Key {
 	ch := make(chan Key, 64)
+	input := make(chan rune)
 	go func() {
-		defer close(ch)
+		defer close(input)
 		br := bufio.NewReader(r)
 		for {
-			b, err := br.ReadByte()
+			r, _, err := br.ReadRune()
 			if err != nil {
 				return
 			}
+			input <- r
+			if r == 3 {
+				return
+			}
+		}
+	}()
+	go func() {
+		defer close(ch)
+		for b := range input {
 			switch b {
 			case 3:
 				ch <- Key{Kind: "ctrl-c"}
@@ -46,10 +56,14 @@ func StartKeys(r io.Reader) <-chan Key {
 			case 18:
 				ch <- Key{Kind: "ctrl-r"}
 			case 27:
-				ch <- decodeEscape(br)
+				k, extra := decodeEscape(input)
+				ch <- k
+				if extra != 0 {
+					ch <- Key{Kind: "rune", Rune: extra}
+				}
 			default:
 				if b >= 32 {
-					ch <- Key{Kind: "rune", Rune: rune(b)}
+					ch <- Key{Kind: "rune", Rune: b}
 				}
 			}
 		}
@@ -57,31 +71,37 @@ func StartKeys(r io.Reader) <-chan Key {
 	return ch
 }
 
-func decodeEscape(br *bufio.Reader) Key {
-	b1, err := br.ReadByte()
-	if err != nil {
-		return Key{Kind: "escape"}
+func decodeEscape(input <-chan rune) (Key, rune) {
+	esc := Key{Kind: "escape"}
+	timer := time.NewTimer(45 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case b := <-input:
+		if b != '[' && b != 'O' {
+			return esc, b
+		}
+	case <-timer.C:
+		return esc, 0
 	}
-	if b1 != '[' && b1 != 'O' {
-		return Key{Kind: "escape"}
-	}
-	b2, err := br.ReadByte()
-	if err != nil {
-		return Key{Kind: "escape"}
-	}
-	switch b2 {
-	case 'A':
-		return Key{Kind: "up"}
-	case 'B':
-		return Key{Kind: "down"}
-	case 'C':
-		return Key{Kind: "right"}
-	case 'D':
-		return Key{Kind: "left"}
-	case 'Z':
-		return Key{Kind: "backtab"}
-	default:
-		return Key{Kind: "escape"}
+	var prefix string
+	for {
+		select {
+		case b, ok := <-input:
+			if !ok {
+				return esc, 0
+			}
+			if b >= '0' && b <= '9' || b == ';' {
+				prefix += string(b)
+				continue
+			}
+			kind := map[rune]string{'A': "up", 'B': "down", 'C': "right", 'D': "left", 'Z': "backtab"}[b]
+			if b == '~' {
+				kind = map[string]string{"5": "pageup", "6": "pagedown"}[prefix]
+			}
+			return Key{Kind: kind}, 0
+		case <-timer.C:
+			return esc, 0
+		}
 	}
 }
 
@@ -92,6 +112,7 @@ type Terminal struct {
 	oldState *term.State
 	width    int
 	height   int
+	last     []string
 }
 
 // Open switches stdin to raw mode and enters the alternate screen.
@@ -127,28 +148,4 @@ func (t *Terminal) Size() (int, int) {
 		t.width, t.height = w, h
 	}
 	return t.width, t.height
-}
-
-// Render paints lines without scrolling the terminal.
-func (t *Terminal) Render(lines []string) {
-	w, h := t.Size()
-	var b strings.Builder
-	b.WriteString("\x1b[H")
-	for i := 0; i < h; i++ {
-		line := ""
-		if i < len(lines) {
-			line = lines[i]
-		}
-		r := []rune(strings.ReplaceAll(line, "\t", "    "))
-		if len(r) > w {
-			r = r[:w]
-		}
-		b.WriteString(string(r))
-		b.WriteString("\x1b[K")
-		if i < h-1 {
-			b.WriteString("\r\n")
-		}
-	}
-	b.WriteString("\x1b[0J")
-	_, _ = io.WriteString(t.out, b.String())
 }

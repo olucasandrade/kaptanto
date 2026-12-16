@@ -25,6 +25,7 @@ type listenTUI struct {
 	failedOnly bool
 	status     string
 	statusErr  bool
+	offset     int
 }
 
 // runInteractiveListen runs listen with an interactive delivery screen:
@@ -60,6 +61,8 @@ func runInteractiveListen(ctx context.Context, src listen.Source, store *listen.
 	}()
 	keys := tui.StartKeys(os.Stdin)
 	ui.render()
+	tick := time.NewTicker(400 * time.Millisecond)
+	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -71,10 +74,7 @@ func runInteractiveListen(ctx context.Context, src listen.Source, store *listen.
 			}
 			return nil
 		case d := <-deliverCh:
-			ui.records = append([]listen.DeliveryRecord{d}, ui.records...)
-			if len(ui.records) > 200 {
-				ui.records = ui.records[:200]
-			}
+			ui.addRecord(d)
 			ui.render()
 		case d := <-replayCh:
 			if d.ID == "" {
@@ -89,10 +89,7 @@ func runInteractiveListen(ctx context.Context, src listen.Source, store *listen.
 				continue
 			}
 			if d.ID != "" {
-				ui.records = append([]listen.DeliveryRecord{d}, ui.records...)
-				if len(ui.records) > 200 {
-					ui.records = ui.records[:200]
-				}
+				// Replay also fires OnResult, which inserts the record once.
 				if d.OK {
 					ui.status = "replayed " + shortID(d.ID) + " → " + fmt.Sprintf("%d", d.StatusCode)
 					ui.statusErr = false
@@ -112,7 +109,7 @@ func runInteractiveListen(ctx context.Context, src listen.Source, store *listen.
 				return nil
 			}
 			ui.render()
-		case <-time.After(30 * time.Second):
+		case <-tick.C:
 			ui.render()
 		}
 	}
@@ -141,6 +138,19 @@ func (u *listenTUI) handleKey(k tui.Key, replayCh chan<- listen.DeliveryRecord) 
 	if k.Kind == "ctrl-c" {
 		return true
 	}
+	switch k.Kind {
+	case "escape":
+		u.detail = false
+		u.offset = 0
+		return false
+	case "pageup":
+		u.offset = max(0, u.offset-8)
+		return false
+	case "pagedown":
+		u.offset += 8
+		return false
+	}
+	u.offset = 0
 	if k.Kind == "up" {
 		if u.sel > 0 {
 			u.sel--
@@ -237,90 +247,80 @@ func (u *listenTUI) handleKey(k tui.Key, replayCh chan<- listen.DeliveryRecord) 
 	return false
 }
 
-//nolint:gocyclo // full-screen layout
+func (u *listenTUI) addRecord(d listen.DeliveryRecord) {
+	idx := u.filtered()
+	if u.sel < len(idx) && (!u.failedOnly || !d.OK) {
+		u.sel++
+	}
+	u.records = append([]listen.DeliveryRecord{d}, u.records...)
+	if len(u.records) > 200 {
+		u.records = u.records[:200]
+	}
+	if u.sel >= len(u.filtered()) {
+		u.sel = 0
+		u.detail = false
+		u.offset = 0
+	}
+}
+
 func (u *listenTUI) render() {
 	_, h := u.term.Size()
-	lines := make([]string, 0, h)
-	state := "listening"
-	lines = append(lines, fmt.Sprintf("KAPTANTO LISTEN → %s   [%s]   deliveries: %d", u.fwd.URL, state, len(u.records)))
-	if u.failedOnly {
-		lines = append(lines, "Filter: failed only (f toggles)")
-	} else {
-		lines = append(lines, "Filter: all (f toggles failed-only)")
-	}
-	lines = append(lines, fmt.Sprintf("%s %-10s %-5s %-7s %-20s %-8s %-6s %s", " ", "ID", "STAT", "TRY", "TIME", "TABLE", "OP", "ERROR"))
 	idx := u.filtered()
-	maxRows := h - 7
-	if maxRows < 1 {
-		maxRows = 1
+	failed := 0
+	for _, r := range u.records {
+		if !r.OK {
+			failed++
+		}
 	}
-	start := 0
-	if u.sel >= maxRows {
-		start = u.sel - maxRows + 1
+	filter := "All deliveries"
+	if u.failedOnly {
+		filter = "Failures only"
 	}
-	for j := start; j < len(idx) && j < start+maxRows; j++ {
+	f := tui.Frame{Endpoint: u.fwd.URL, Title: "Listen", Inspect: u.detail, Status: u.status, Failed: u.statusErr, Offset: u.offset,
+		Hints: "↑↓ select  Enter inspect  r replay  R retry failed  f filter  c clear  q quit"}
+	if f.Status == "" {
+		f.Status = "Listening   g/G first/last   PgUp/PgDn scroll   Esc close"
+	}
+	f.Body = []string{fmt.Sprintf("▸ %s    %d succeeded    %d failed", filter, len(u.records)-failed, failed),
+		"  TIME      ID        HTTP  TRY  TABLE                 OP       ERROR"}
+	if len(idx) == 0 {
+		msg := "Waiting for deliveries…"
+		if u.failedOnly {
+			msg = "No failed deliveries"
+		}
+		f.Body = append(f.Body, msg)
+	}
+	rows := max(1, h-5)
+	start := max(0, u.sel-rows+1)
+	for j := start; j < min(len(idx), start+rows); j++ {
 		r := u.records[idx[j]]
 		mark := " "
 		if j == u.sel {
 			mark = ">"
+			f.Detail = deliveryDetail(r)
 		}
-		stat := "FAIL"
+		status := "FAIL"
 		if r.OK {
-			stat = fmt.Sprintf("%d", r.StatusCode)
+			status = fmt.Sprint(r.StatusCode)
 		}
-		errText := r.Error
-		if len(errText) > 32 {
-			errText = errText[:32]
-		}
-		lines = append(lines, fmt.Sprintf("%s %-10s %-5s %-7d %-20s %-8s %-6s %s",
-			mark, shortID(r.ID), stat, r.Attempts, r.CreatedAt.Format("15:04:05.000"), truncateStr(r.Table, 20), r.Operation, errText))
+		f.Body = append(f.Body, fmt.Sprintf("%s %s  %s  %-4s  %3d  %s  %-7s  %s", mark, r.CreatedAt.Format("15:04:05"), tui.Cell(r.ID[max(0, len(r.ID)-8):], 8), status, r.Attempts, tui.Cell(r.Table, 20), r.Operation, r.Error))
 	}
-	if len(idx) == 0 {
-		lines = append(lines, "  (no deliveries yet)")
-	}
-	for len(lines) < h-2 {
-		lines = append(lines, "")
-	}
-	if u.detail && len(idx) > 0 && u.sel < len(idx) {
-		r := u.records[idx[u.sel]]
-		var pretty strings.Builder
-		fmt.Fprintf(&pretty, "DELIVERY %s  url=%s  status=%d  attempts=%d  error=%s\n", r.ID, r.URL, r.StatusCode, r.Attempts, r.Error)
-		var req bytes.Buffer
-		if json.Indent(&req, r.RequestBody, "", "  ") == nil {
-			pretty.WriteString("REQUEST:\n" + req.String() + "\n")
-		} else {
-			pretty.WriteString("REQUEST: " + string(r.RequestBody) + "\n")
-		}
-		if r.ResponseBody != "" {
-			pretty.WriteString("RESPONSE: " + r.ResponseBody + "\n")
-		}
-		// Replace body area with detail overlay (bottom of screen shows detail instead of list).
-		detailLines := strings.Split(pretty.String(), "\n")
-		if len(detailLines) > h-6 {
-			detailLines = detailLines[:h-6]
-		}
-		for i := range detailLines {
-			if i+3 < len(lines) {
-				lines[i+3] = detailLines[i]
-			}
-		}
-	}
-	status := " " + u.status
-	if u.statusErr && u.status != "" {
-		status = " ! " + u.status
-	}
-	if len(lines) >= h {
-		lines = lines[:h-2]
-	}
-	lines = append(lines, " ↑↓ select · Enter detail · r replay selected · R replay all failed · f filter · g/G top/bottom · c clear view · q quit")
-	lines = append(lines, status)
-	u.term.Render(lines)
+	u.offset = u.term.Draw(f)
 }
 
-func truncateStr(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
+func deliveryDetail(r listen.DeliveryRecord) []string {
+	var req bytes.Buffer
+	if json.Indent(&req, r.RequestBody, "", "  ") != nil {
+		req.Write(r.RequestBody)
 	}
-	return string(r[:n-1]) + "…"
+	out := []string{"▸ Delivery", r.ID, fmt.Sprintf("HTTP %d   Attempts %d", r.StatusCode, r.Attempts)}
+	if r.Error != "" {
+		out = append(out, "Error: "+r.Error)
+	}
+	out = append(out, "", "Request:")
+	out = append(out, strings.Split(req.String(), "\n")...)
+	if r.ResponseBody != "" {
+		out = append(out, "", "Response:", r.ResponseBody)
+	}
+	return out
 }
