@@ -179,11 +179,14 @@ func runMongo(ctx context.Context, source string, res *Result) {
 		res.add(Item{Name: "replica_set", Status: StatusWarn, Message: "hello failed: " + err.Error()})
 		return
 	}
+	res.add(replicaSetCheck(hello))
+}
+
+func replicaSetCheck(hello bson.M) Item {
 	if setName, _ := hello["setName"].(string); setName != "" {
-		res.add(Item{Name: "replica_set", Status: StatusPass, Message: "replica set " + setName})
-	} else {
-		res.add(Item{Name: "replica_set", Status: StatusFail, Message: "MongoDB is not running as a replica set; Change Streams require one"})
+		return Item{Name: "replica_set", Status: StatusPass, Message: "replica set " + setName}
 	}
+	return Item{Name: "replica_set", Status: StatusFail, Message: "MongoDB is not running as a replica set; Change Streams require one"}
 }
 
 // Render writes a human-readable checklist.

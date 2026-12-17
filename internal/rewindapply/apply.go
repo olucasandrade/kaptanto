@@ -119,10 +119,7 @@ func normalizedKeyString(obj map[string]any) string {
 }
 
 // Apply executes the reconstructed state against dsn in one transaction.
-//
-//nolint:gocyclo // single-transaction upsert/delete/sync-deletes SQL builder
 func Apply(ctx context.Context, dsn, table string, lines []Line, syncDeletes bool) (Summary, error) {
-	var summary Summary
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -137,6 +134,12 @@ func Apply(ctx context.Context, dsn, table string, lines []Line, syncDeletes boo
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
+	return applyTx(ctx, tx, table, lines, syncDeletes)
+}
+
+//nolint:gocyclo // single-transaction upsert/delete/sync-deletes SQL builder
+func applyTx(ctx context.Context, tx pgx.Tx, table string, lines []Line, syncDeletes bool) (Summary, error) {
+	var summary Summary
 	qt := cmdQuoteTable(table)
 	upserts, deletes := 0, 0
 	reconstructedKeys := make(map[string]struct{})
