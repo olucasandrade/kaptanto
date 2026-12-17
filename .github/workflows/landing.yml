@@ -28,14 +28,12 @@ jobs:
       # which fails when that scaffold lockfile drifts from package.json.
       # CI installs with npm to validate the same graph Pages builds from.
       #
-      # Tag triggers were removed so this CI-only workflow is not classified as
-      # a release path by zizmor's cache-poisoning audit (deploy is Cloudflare
-      # Pages, not this job). See https://docs.zizmor.sh/audits/#cache-poisoning
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      # Keep CI's npm cache disabled: this job builds a deployable artifact and
+      # pull-request workflows must not populate a reusable dependency cache.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "20"
-          cache: "npm"
-          cache-dependency-path: landing/package-lock.json
+          package-manager-cache: false
 
       - name: npm ci
         run: npm ci
