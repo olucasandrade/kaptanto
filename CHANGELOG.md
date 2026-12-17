@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
+### Added
+
+#### Database DVR and audit
+- Enable the live admin API with `--admin-addr` to inspect retained history, stream changes, and manage dead-letter entries alongside any output.
+- Use `kaptanto rewind` to reconstruct a row or table at a point in time. Export JSONL or SQL, or apply the result to Postgres. Deleting rows absent from the snapshot requires a complete baseline and explicit confirmation.
+- Preview a replay with `kaptanto replay --dry-run` or deliver events to the primary sink or selected actions. Replay preserves event IDs and idempotency keys and leaves live cursors and source checkpoints untouched.
+- Run `kaptanto verify` to check per-partition SHA-256 chains against signed Ed25519 checkpoints. The first startup creates a signing key under the data directory by default.
+
+#### Operations and troubleshooting
+- Inspect the running pipeline in the embedded browser dashboard at `/dashboard` or in the terminal with `kaptanto top` and `kaptanto tui`.
+- Check source readiness with `kaptanto doctor`, generate starter configurations with `recipes` and `init`, and debug webhook deliveries with `kaptanto listen`.
+- Try multiple databases and sinks in the [local lab](lab/). The [DVR and automation guide](docs/dvr-automation.md) covers setup, retention limits, and recovery examples.
+
+#### Automation and agents
+- Filter updates by `changed` columns and group events per key with `debounce` (wait for a quiet period) or `coalesce` (use a fixed window).
+- Trigger OpenBot agents and Grok Bot routines with the new `openbot` and `grokbot` actions. MCP clients can wait for a matching event with `wait_for_change`.
+
+### Fixed
+
+- Hash oversized Badger deduplication keys so long idempotency keys no longer block appends and prevent Postgres from recycling WAL. Existing short keys keep their original format.
+- Omit probe errors from `/healthz` responses and logs to prevent disclosure of connection details.
+- Correct the documentation sitemap, Postgres replication grants, and idempotency key examples.
+
 ## [1.0.0] - 2026-08-19
 
 ### Added

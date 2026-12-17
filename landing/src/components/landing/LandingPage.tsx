@@ -399,7 +399,37 @@ export const LandingPage = component$<LandingPageProps>(({ currentDoc }) => {
         <div class="chlog sr">
           <div class="chver">
             <div class="chver-h">
-              <span class="chtag">v1.0.0</span>
+              <span class="chtag">v1.1.0</span>
+              <span class="chdate">Dec 2026</span>
+              <span class="chname">Database DVR & automation</span>
+            </div>
+            <ul class="chlist">
+              <li>
+                Reconstruct rows at a point in time with <code>rewind</code> or
+                replay retained events without moving live cursors
+              </li>
+              <li>
+                Check event history for tampering with <code>verify</code> and
+                signed checkpoints
+              </li>
+              <li>
+                Monitor the pipeline in the browser at <code>/dashboard</code>{" "}
+                or in the terminal with <code>kaptanto top</code> and{" "}
+                <code>kaptanto tui</code>
+              </li>
+              <li>
+                Filter updates by changed columns, debounce or coalesce events
+                per key, and trigger OpenBot agents or Grok Bot routines
+              </li>
+              <li>
+                Debug webhooks with <code>kaptanto listen</code> and wait for
+                matching events with the MCP <code>wait_for_change</code> tool
+              </li>
+            </ul>
+          </div>
+          <div class="chver chver-old">
+            <div class="chver-h">
+              <span class="chtag chtag-old">v1.0.0</span>
               <span class="chdate">Aug 2026</span>
               <span class="chname">Actions & AI-native</span>
             </div>
