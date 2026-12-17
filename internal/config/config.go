@@ -185,6 +185,9 @@ type ActionConfig struct {
 	Headers   map[string]string  `yaml:"headers"`   // merge over type defaults; must not collide with computed auth
 	Batch     *WebhookBatch      `yaml:"batch"`     // override type's batching; rejected if type pins batch
 	Webhook   *WebhookSinkConfig `yaml:"webhook"`   // verbatim webhook config for type "custom" (escape hatch)
+	Debounce  string             `yaml:"debounce"`  // per-key quiet window; emits latest matching event
+	Coalesce  string             `yaml:"coalesce"`  // fixed per-key window from first matching event
+	MaxWait   string             `yaml:"max-wait"`  // cap on debounce delay under continuous updates
 }
 
 // MatchConfig declares which events an action should receive.
@@ -194,6 +197,7 @@ type MatchConfig struct {
 	Tables     []string `yaml:"tables"`
 	Operations []string `yaml:"operations"`
 	Where      string   `yaml:"where"`
+	Changed    []string `yaml:"changed"` // only match when at least one named column changed (before vs after)
 }
 
 // VectorSourceConfig selects how text is extracted from a ChangeEvent.
@@ -246,13 +250,13 @@ type VectorSinkConfig struct {
 // Empty URL disables enrichment. Empty Tables disables enrichment for every event
 // (explicit table opt-in is required). Empty Operations defaults to insert,update.
 type EnrichmentConfig struct {
-	URL                  string   `yaml:"url"`                     // enricher endpoint; empty = disabled
-	Tables               []string `yaml:"tables"`                  // routing globs; empty = none (explicit opt-in)
-	Operations           []string `yaml:"operations"`              // default insert,update
-	Timeout              string   `yaml:"timeout"`                 // Go duration; default 150ms
-	AuthToken            string   `yaml:"auth-token"`              // STRICT ${VAR}, optional Bearer token
-	AllowHosts           []string `yaml:"allow-hosts"`             // optional SSRF allowlist for private sidecars
-	InsecureAllowPrivate bool     `yaml:"insecure-allow-private"`  // dev-only: skip private/link-local blocks
+	URL                  string   `yaml:"url"`                    // enricher endpoint; empty = disabled
+	Tables               []string `yaml:"tables"`                 // routing globs; empty = none (explicit opt-in)
+	Operations           []string `yaml:"operations"`             // default insert,update
+	Timeout              string   `yaml:"timeout"`                // Go duration; default 150ms
+	AuthToken            string   `yaml:"auth-token"`             // STRICT ${VAR}, optional Bearer token
+	AllowHosts           []string `yaml:"allow-hosts"`            // optional SSRF allowlist for private sidecars
+	InsecureAllowPrivate bool     `yaml:"insecure-allow-private"` // dev-only: skip private/link-local blocks
 }
 
 // SinksConfig holds connection settings for all supported queue sinks.
@@ -308,6 +312,25 @@ type Config struct {
 	Actions         []ActionConfig         `yaml:"actions"`           // configured action instances
 	MCP             MCPConfig              `yaml:"mcp"`               // MCP server (disabled by default; MCP-04)
 	Enrichment      EnrichmentConfig       `yaml:"enrichment"`        // optional fail-open HTTP AI enricher (AIC-01/02)
+	Admin           AdminConfig            `yaml:"admin"`             // live admin/control-plane HTTP API
+	Audit           AuditConfig            `yaml:"audit"`             // always-on hash chain; optional signing/checkpoint overrides
+	MetricsAddr     string                 `yaml:"metrics-addr"`      // optional extra observability listener (useful with stdout output)
+}
+
+// AdminConfig configures the live admin HTTP API (DVR control plane, universal tap).
+type AdminConfig struct {
+	Addr          string `yaml:"addr"`            // e.g. 127.0.0.1:7656; empty disables the admin server
+	MaxReplayJobs int    `yaml:"max-replay-jobs"` // concurrent replay jobs; 0 -> 1
+	AllowRemote   bool   `yaml:"allow-remote"`    // permit non-loopback bind (requires TLS + auth token)
+}
+
+// AuditConfig controls always-on tamper-evident hash chain checkpoints.
+// The hash chain itself is always written by the Badger event log; signing keys
+// and checkpoint files are auto-generated under data-dir when omitted.
+type AuditConfig struct {
+	SignKey            string `yaml:"sign-key"`            // Ed25519 private key path (default <data-dir>/audit.key)
+	CheckpointFile     string `yaml:"checkpoint-file"`     // signed checkpoint JSONL path (default <data-dir>/checkpoints.ndjson)
+	CheckpointInterval string `yaml:"checkpoint-interval"` // Go duration; default 5m
 }
 
 // MCPConfig holds settings for the optional Model Context Protocol server.
@@ -371,12 +394,19 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: read %s: %w", path, err)
 	}
-
-	var cfg Config
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	cfg, err := ParseYAML(data)
+	if err != nil {
 		return nil, fmt.Errorf("config: parse %s: %w", path, err)
 	}
+	return cfg, nil
+}
 
+// ParseYAML unmarshals YAML bytes into a Config.
+func ParseYAML(data []byte) (*Config, error) {
+	var cfg Config
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return nil, err
+	}
 	return &cfg, nil
 }
 
@@ -492,6 +522,27 @@ func Merge(cfg *Config, cmd *cobra.Command) error {
 			newTables[name] = TableConfig{}
 		}
 		cfg.Tables = newTables
+	}
+
+	for _, f := range []struct {
+		name string
+		dest *string
+	}{
+		{"admin-addr", &cfg.Admin.Addr},
+		{"metrics-addr", &cfg.MetricsAddr},
+		{"audit-sign-key", &cfg.Audit.SignKey},
+		{"audit-checkpoint-file", &cfg.Audit.CheckpointFile},
+		{"audit-checkpoint-interval", &cfg.Audit.CheckpointInterval},
+	} {
+		if err := mergeString(flags, f.name, f.dest); err != nil {
+			return err
+		}
+	}
+	if err := mergeInt(flags, "admin-max-replay-jobs", &cfg.Admin.MaxReplayJobs); err != nil {
+		return err
+	}
+	if err := mergeBool(flags, "admin-allow-remote", &cfg.Admin.AllowRemote); err != nil {
+		return err
 	}
 
 	return nil

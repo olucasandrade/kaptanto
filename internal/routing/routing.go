@@ -4,7 +4,9 @@
 package routing
 
 import (
+	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/olucasandrade/kaptanto/internal/event"
@@ -16,6 +18,7 @@ type MatchConfig struct {
 	Tables     []string `yaml:"tables"`     // globs: "public.orders", "public.*", "*"; empty = all
 	Operations []string `yaml:"operations"` // insert|update|delete|read; empty = all
 	Where      string   `yaml:"where"`      // existing WHERE grammar; empty = always true
+	Changed    []string `yaml:"changed"`    // only match when at least one listed column changed
 }
 
 // opBitmask encodes a set of operations as bitflags for O(1) membership check.
@@ -43,6 +46,7 @@ type Matcher struct {
 	matchAll  bool // true when Tables is empty (match all tables)
 	ops       opBitmask
 	rowFilter *output.RowFilter
+	changed   []string
 }
 
 // Compile validates and compiles mc into a Matcher. It returns a descriptive
@@ -83,6 +87,17 @@ func Compile(mc MatchConfig) (*Matcher, error) {
 	}
 	m.rowFilter = rf
 
+	if len(mc.Changed) > 0 {
+		m.changed = make([]string, 0, len(mc.Changed))
+		for _, col := range mc.Changed {
+			col = strings.TrimSpace(col)
+			if col == "" {
+				return nil, fmt.Errorf("compile match rule: changed: column name must not be empty")
+			}
+			m.changed = append(m.changed, col)
+		}
+	}
+
 	return m, nil
 }
 
@@ -105,7 +120,25 @@ func (m *Matcher) Match(ev *event.ChangeEvent) (bool, error) {
 	}
 
 	// WHERE row filter (always true for nil/empty filter).
-	return m.rowFilter.Match(ev)
+	ok, err := m.rowFilter.Match(ev)
+	if err != nil || !ok {
+		return ok, err
+	}
+	if len(m.changed) == 0 {
+		return true, nil
+	}
+	before, after, err := decodedRows(ev)
+	if err != nil {
+		return false, err
+	}
+	for _, col := range m.changed {
+		bv, bok := before[col]
+		av, aok := after[col]
+		if bok != aok || !reflect.DeepEqual(bv, av) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (m *Matcher) matchOp(op event.Operation) bool {
@@ -130,6 +163,20 @@ func (m *Matcher) matchTable(name string) bool {
 		}
 	}
 	return false
+}
+
+func decodedRows(ev *event.ChangeEvent) (before, after map[string]any, err error) {
+	if len(ev.Before) > 0 && string(ev.Before) != "null" {
+		if err := json.Unmarshal(ev.Before, &before); err != nil {
+			return nil, nil, err
+		}
+	}
+	if len(ev.After) > 0 && string(ev.After) != "null" {
+		if err := json.Unmarshal(ev.After, &after); err != nil {
+			return nil, nil, err
+		}
+	}
+	return before, after, nil
 }
 
 func qualifiedName(schema, table string) string {

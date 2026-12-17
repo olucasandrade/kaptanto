@@ -103,6 +103,7 @@ func encodePartSeq(partition uint32, seq uint64) []byte {
 
 // decodePartKey extracts partition and sequence from a 14-byte partition entry key.
 // Inverse of encodePartKey. Panics if key is not 14 bytes.
+//nolint:unparam // partition kept for key-layout symmetry and tests
 func decodePartKey(key []byte) (partition uint32, seq uint64) {
 	// key[0] = 0x50, key[1:5] = partition, key[5] = 0x53, key[6:14] = seq
 	partition = binary.BigEndian.Uint32(key[1:5])

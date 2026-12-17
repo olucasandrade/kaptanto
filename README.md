@@ -32,7 +32,10 @@ Kaptanto tails your database's transaction log — Postgres WAL (logical replica
 - **Filtering** — table, column, operation, and SQL `WHERE` condition filters
 - **High availability** — leader election via Postgres advisory lock (`--ha`), ~5s failover; optional cluster mode (`--cluster`) shares consumer cursor state across nodes
 - **Security** — TLS/mTLS and bearer-token auth on the SSE/gRPC data plane (`--insecure` to explicitly opt out)
-- **Observability** — Prometheus metrics and health check on `--port` for SSE and queue sinks, `--port + 1` for gRPC (stdout serves no HTTP endpoints)
+- **Observability** — Prometheus metrics and health check on `--port` for SSE and queue sinks, `--port + 1` for gRPC, or `--metrics-addr` for stdout; `kaptanto top` / `kaptanto tui` interactive terminal control plane and an embedded browser dashboard at `/dashboard`
+- **Database DVR** — live admin API (`--admin-addr`): point-in-time `rewind`, historical `replay` jobs, and always-on tamper-evident hash chain + signed checkpoints verified by `kaptanto verify`
+- **Database automation** — `kaptanto doctor` / `init` recipes, stateful action rules (`debounce`, `coalesce`, `changed` column matching), and `kaptanto listen` webhook debugger that attaches to any stream (universal admin tap or direct SSE/gRPC/Kafka/NATS/SQS/Pub/Sub/RabbitMQ/stdin) with replayable delivery logs
+- **Agent-native** — MCP `wait_for_change` tool blocks until matching row changes arrive (no polling), alongside subscriptions, ACLs, redaction, and audit logs
 
 ## Quick start
 
@@ -402,6 +405,10 @@ curl http://localhost:7655/metrics   # Prometheus text format
 | `kaptanto_errors_total` | Counter | `consumer`, `kind` |
 | `kaptanto_source_lag_bytes` | Gauge | `source` |
 | `kaptanto_checkpoint_flushes_total` | Counter | |
+
+## DVR, automation, and agents
+
+See [docs/dvr-automation.md](docs/dvr-automation.md) for the live admin API, `rewind`, `replay`, `verify`, stateful action rules, `listen`, `top`, and MCP `wait_for_change`, plus starter configs via `kaptanto recipes` / `kaptanto init`.
 
 ## Development
 

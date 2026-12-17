@@ -22,11 +22,11 @@ import (
 // It manages gRPC Subscribe streams and the Acknowledge RPC.
 type GRPCServer struct {
 	proto.UnimplementedCdcStreamServer
-	router      *router.Router
-	cursorStore router.ConsumerCursorStore
-	metrics     *observability.KaptantoMetrics
-	rowFilters  map[string]*output.RowFilter // CFG-06: per-table row filter; nil = pass-through for all tables
-	colFilters  map[string][]string          // CFG-05: per-table column allow-list; nil = pass-through for all tables
+	router        *router.Router
+	cursorStore   router.ConsumerCursorStore
+	metrics       *observability.KaptantoMetrics
+	rowFilters    map[string]*output.RowFilter // CFG-06: per-table row filter; nil = pass-through for all tables
+	colFilters    map[string][]string          // CFG-05: per-table column allow-list; nil = pass-through for all tables
 	consumerScope string                       // auth-derived cursor namespace when bearer token is enforced
 }
 
@@ -51,6 +51,7 @@ func NewGRPCServer(
 func NewGRPCNetServer(svc *GRPCServer, tlsCfg *tls.Config) *grpclib.Server {
 	opts := []grpclib.ServerOption{
 		grpclib.MaxConcurrentStreams(1000),
+		grpclib.ForceServerCodec(proto.JSONCodec{}),
 		grpclib.KeepaliveParams(keepalive.ServerParameters{
 			Time:    30 * time.Second,
 			Timeout: 10 * time.Second,
@@ -71,6 +72,7 @@ func NewGRPCNetServer(svc *GRPCServer, tlsCfg *tls.Config) *grpclib.Server {
 func NewGRPCNetServerWithAuth(svc *GRPCServer, token string, tlsCfg *tls.Config) *grpclib.Server {
 	opts := []grpclib.ServerOption{
 		grpclib.MaxConcurrentStreams(1000),
+		grpclib.ForceServerCodec(proto.JSONCodec{}),
 		grpclib.KeepaliveParams(keepalive.ServerParameters{
 			Time:    30 * time.Second,
 			Timeout: 10 * time.Second,

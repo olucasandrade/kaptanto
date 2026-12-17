@@ -596,6 +596,7 @@ func MakeReadEvent(
 				"total":     state.TotalRows,
 				"completed": state.ProcessedRows,
 			},
+			"snapshot_lsn": state.SnapshotLSN,
 		},
 	}
 }

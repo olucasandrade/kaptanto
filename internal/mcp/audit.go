@@ -20,15 +20,16 @@ const (
 
 // Outcome values written to audit lines (MCP-03).
 const (
-	OutcomeOK     = "ok"
-	OutcomeDenied = "denied"
-	OutcomeError  = "error"
+	OutcomeOK      = "ok"
+	OutcomeDenied  = "denied"
+	OutcomeError   = "error"
+	OutcomeTimeout = "timeout"
 )
 
 // AuditRecord is one NDJSON audit line. It never carries row data or key material.
 type AuditRecord struct {
 	TS            time.Time `json:"ts"`
-	Key           string    `json:"key"`            // API key name, or "unknown"
+	Key           string    `json:"key"` // API key name, or "unknown"
 	Tool          string    `json:"tool"`
 	ParamsSummary []string  `json:"params_summary"` // param names / table names only
 	Tables        []string  `json:"tables"`

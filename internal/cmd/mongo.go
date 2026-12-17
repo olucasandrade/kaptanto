@@ -33,6 +33,7 @@ func runMongoPipeline(
 	outputServer func(ctx context.Context) error,
 	metrics *observability.KaptantoMetrics,
 	mcpServer *mcp.Server,
+	extras ...func(context.Context) error,
 ) error {
 	// SRCC-03: cluster mode requires shared Postgres checkpoint store so a
 	// replacement node can resume from the correct resume token position.
@@ -85,6 +86,10 @@ func runMongoPipeline(
 	if mcpServer != nil {
 		g.Go(func() error { return mcpServer.Run(gctx) })
 	}
+	for _, fn := range extras {
+		f := fn
+		g.Go(func() error { return f(gctx) })
+	}
 	if cfg.Cluster {
 		g.Go(func() error { heartbeater.Run(gctx); return nil })
 		g.Go(func() error { return pm.Run(gctx) })
@@ -123,6 +128,10 @@ func runMongoPipeline(
 	g2.Go(func() error { return outputServer(gctx2) })
 	if mcpServer != nil {
 		g2.Go(func() error { return mcpServer.Run(gctx2) })
+	}
+	for _, fn := range extras {
+		f := fn
+		g2.Go(func() error { return f(gctx2) })
 	}
 	if cfg.Cluster {
 		g2.Go(func() error { heartbeater.Run(gctx2); return nil })

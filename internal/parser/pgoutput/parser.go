@@ -34,6 +34,72 @@ type Parser struct {
 	currentLSN pglogrepl.LSN
 	changeSeq  uint64 // per-transaction monotonic counter, reset on Begin and first StreamStart
 	inStream   bool   // true between StreamStartMessageV2 and StreamStopMessageV2
+
+	// primaryKeys maps "schema.table" (or bare "table") to ordered PK column
+	// names discovered from the catalog. Needed because with REPLICA IDENTITY
+	// FULL pgoutput flags every column as part of the key; without this map
+	// the event key would include non-PK columns and change between updates.
+	primaryKeys map[string][]string
+}
+
+// SetPrimaryKeys installs catalog-discovered primary-key columns keyed by
+// qualified ("schema.table") or bare table name. Safe to call before streaming;
+// callers should set it after construction and before Run.
+func (p *Parser) SetPrimaryKeys(keys map[string][]string) {
+	cp := make(map[string][]string, len(keys))
+	for k, v := range keys {
+		if len(v) == 0 {
+			continue
+		}
+		cp[k] = append([]string(nil), v...)
+	}
+	p.primaryKeys = cp
+}
+
+func (p *Parser) keyColumnsFor(rel *pglogrepl.RelationMessageV2) []string {
+	if len(p.primaryKeys) == 0 {
+		return nil
+	}
+	if cols, ok := p.primaryKeys[rel.Namespace+"."+rel.RelationName]; ok {
+		return cols
+	}
+	if cols, ok := p.primaryKeys[rel.RelationName]; ok {
+		return cols
+	}
+	return nil
+}
+
+// extractKey extracts the primary key map from a tuple. When catalog PK
+// columns are known and the tuple covers the full relation column list, it
+// selects only those columns (correct under REPLICA IDENTITY FULL); otherwise
+// it falls back to pgoutput's key-column flags via extractPK.
+func (p *Parser) extractKey(rel *pglogrepl.RelationMessageV2, cols []*pglogrepl.TupleDataColumn) map[string]any {
+	pkCols := p.keyColumnsFor(rel)
+	if len(pkCols) > 0 && len(cols) == len(rel.Columns) {
+		wanted := make(map[string]struct{}, len(pkCols))
+		for _, c := range pkCols {
+			wanted[c] = struct{}{}
+		}
+		out := make(map[string]any, len(pkCols))
+		for i, relCol := range rel.Columns {
+			if _, ok := wanted[relCol.Name]; !ok {
+				continue
+			}
+			col := cols[i]
+			switch col.DataType {
+			case pglogrepl.TupleDataTypeText:
+				out[relCol.Name] = string(col.Data)
+			case pglogrepl.TupleDataTypeNull:
+				out[relCol.Name] = nil
+			case pglogrepl.TupleDataTypeBinary:
+				out[relCol.Name] = fmt.Sprintf("\\x%x", col.Data)
+			}
+		}
+		if len(out) == len(pkCols) {
+			return out
+		}
+	}
+	return extractPK(rel, cols)
 }
 
 // New creates a Parser for the given source identifier.
@@ -130,7 +196,7 @@ func (p *Parser) handleInsert(m *pglogrepl.InsertMessageV2) (*event.ChangeEvent,
 		return nil, fmt.Errorf("pgoutput: insert for relation %d has no tuple", m.RelationID)
 	}
 
-	pkMap := extractPK(rel, m.Tuple.Columns)
+	pkMap := p.extractKey(rel, m.Tuple.Columns)
 	pkStr := marshalPK(pkMap)
 	tk := toastKey{RelationID: m.RelationID, PK: pkStr}
 	row, afterJSON, err := decodeSerializeAndRow(rel, m.Tuple.Columns, nil)
@@ -162,7 +228,7 @@ func (p *Parser) handleUpdate(m *pglogrepl.UpdateMessageV2) (*event.ChangeEvent,
 	}
 
 	// For TOAST merge: look up the cached row by primary key from new tuple.
-	pkMap := extractPK(rel, m.NewTuple.Columns)
+	pkMap := p.extractKey(rel, m.NewTuple.Columns)
 	pkStr := marshalPK(pkMap)
 	tk := toastKey{RelationID: m.RelationID, PK: pkStr}
 
@@ -208,7 +274,7 @@ func (p *Parser) handleDelete(m *pglogrepl.DeleteMessageV2) (*event.ChangeEvent,
 		return nil, fmt.Errorf("pgoutput: delete for relation %d has no old tuple (REPLICA IDENTITY NOTHING?)", m.RelationID)
 	}
 
-	pkMap := extractPK(rel, m.OldTuple.Columns)
+	pkMap := p.extractKey(rel, m.OldTuple.Columns)
 	pkStr := marshalPK(pkMap)
 	tk := toastKey{RelationID: m.RelationID, PK: pkStr}
 	p.toast.Delete(tk)

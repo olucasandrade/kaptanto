@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#050505" />
+    <title>Kaptanto — Operations Dashboard</title>
+    <link rel="icon" href="/dashboard/logo.png" />
+    <link rel="stylesheet" href="/dashboard/console.css" />
+  </head>
+  <body>
+    <!-- ============================ LOGIN ============================ -->
+    <div id="loginScreen" class="login-screen">
+      <div class="login-card">
+        <div class="login-brand">
+          <img src="/dashboard/logo.png" alt="Kaptanto" />
+          <div>
+            <strong>Kaptanto</strong><small>operations dashboard</small>
+          </div>
+        </div>
+        <h1>Sign in to Kaptanto</h1>
+        <p class="login-sub">
+          Use the admin token for this instance to inspect and manage your
+          pipeline.
+        </p>
+        <form id="loginForm" autocomplete="off">
+          <div class="field">
+            <label for="loginToken">Admin API token</label>
+            <div class="token-wrap">
+              <input
+                id="loginToken"
+                type="password"
+                placeholder="Paste admin API token"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button
+                id="toggleToken"
+                type="button"
+                class="btn ghost"
+                aria-label="Show token"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+          <button
+            id="loginSubmit"
+            type="submit"
+            class="btn primary full"
+            style="margin-top: 14px"
+          >
+            Sign in
+          </button>
+          <div id="loginError" class="login-error hidden"></div>
+        </form>
+        <p class="login-hint">
+          Your token stays in this browser until you sign out. For an insecure
+          local instance, leave it empty.
+        </p>
+        <div class="login-meta">
+          <span>endpoint</span><span id="loginEndpoint">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================ APP ============================ -->
+    <div id="app" class="app hidden">
+      <aside class="sidebar">
+        <div class="side-brand">
+          <img src="/dashboard/logo.png" alt="Kaptanto" />
+          <div><strong>Kaptanto</strong><small>operations</small></div>
+        </div>
+        <button id="commands" class="btn ghost">Commands <kbd>⌘ K</kbd></button>
+        <nav aria-label="Workspace">
+          <div class="nav-label">Monitor</div>
+          <button class="nav-item active" data-page="overview">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" /></svg
+            >Overview
+          </button>
+          <button class="nav-item" data-page="events">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M3 12h4l2-7 4 14 2-7h6" /></svg
+            >Live events
+          </button>
+          <div class="nav-label">Database DVR</div>
+          <button class="nav-item" data-page="tape">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M4 6h16M4 12h16M4 18h10" />
+              <circle cx="18" cy="18" r="3" /></svg
+            >Tape &amp; rewind
+          </button>
+          <button class="nav-item" data-page="replay">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M4 11a8 8 0 1 1 2.3 6.7" />
+              <path d="M4 4v7h7" /></svg
+            >Replay
+          </button>
+          <button class="nav-item" data-page="audit">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7l8-4z" />
+              <path d="M9 12l2 2 4-4" /></svg
+            >Audit &amp; verify
+          </button>
+          <div class="nav-label">Automation</div>
+          <button class="nav-item" data-page="actions">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" /></svg
+            >Action rules
+          </button>
+          <button class="nav-item" data-page="dlq">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M4 5h16v14H4z" />
+              <path d="M4 9h16M9 13h6" /></svg
+            >Dead letters <span id="navDlqCount" class="nav-badge">0</span>
+          </button>
+          <div class="nav-label">Operations</div>
+          <button class="nav-item" data-page="doctor">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M12 3v18M3 12h18" />
+              <circle cx="12" cy="12" r="9" /></svg
+            >Doctor
+          </button>
+        </nav>
+        <div class="side-footer">
+          <div class="conn-card">
+            <span id="sideStatusDot" class="dot"></span>
+            <div>
+              <strong id="sideStatusText">Connecting…</strong
+              ><small id="sideUptime">—</small>
+            </div>
+          </div>
+          <div class="endpoint-line">
+            <span>API</span><code id="sideEndpoint">—</code>
+          </div>
+          <button id="logoutBtn" class="btn ghost">Sign out</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <button class="btn ghost" id="menu" aria-label="Navigation">
+            ☰
+          </button>
+          <div>
+            <h1 id="pageTitle">Overview</h1>
+            <p id="pageSubtitle" class="page-subtitle">
+              A live view of your database change pipeline.
+            </p>
+          </div>
+          <div class="top-actions">
+            <span id="livePill" class="live-pill"
+              ><span class="pulse"></span>Live ·
+              <span id="lastUpdated">connecting</span></span
+            >
+            <button id="refreshBtn" class="btn ghost">Refresh</button>
+            <button id="quickVerify" class="btn ghost">Verify chain</button>
+            <button id="quickDoctor" class="btn ghost">Run doctor</button>
+          </div>
+        </header>
+
+        <div class="page">
+          <!-- OVERVIEW -->
+          <section id="page-overview" class="page-section active">
+            <div id="overviewBanner" class="status-banner">
+              <div class="status-icon">•</div>
+              <div class="status-copy">
+                <h2>Connecting to the pipeline…</h2>
+                <p>
+                  Reading status, tape coverage, and live metrics from the
+                  Kaptanto admin API.
+                </p>
+
+                <div class="form-actions" style="margin-top: 10px">
+                  <button class="btn sm ghost" data-go="events">
+                    Live events →
+                  </button>
+                  <button class="btn sm ghost" data-go="tape">Rewind</button>
+                  <button class="btn sm ghost" data-go="dlq">
+                    Review dead letters
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="metric-grid">
+              <div class="metric" id="metricEvents">
+                <div class="m-label">
+                  <span>Events delivered</span
+                  ><span id="metricEventsRate">—</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">changes acknowledged by consumers</div>
+              </div>
+              <div class="metric" id="metricCaptured">
+                <div class="m-label">
+                  <span>Events captured</span><span>live</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">durably written to the event tape</div>
+              </div>
+              <div class="metric" id="metricLag">
+                <div class="m-label">
+                  <span>Consumer lag</span><span>events</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">highest lag across active consumers</div>
+              </div>
+              <div class="metric" id="metricDlq">
+                <div class="m-label">
+                  <span>Dead letters</span><span>needs attention</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">events parked for inspection / replay</div>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Delivery throughput</h3>
+                  <span id="throughputRate" class="badge ok">0.0 /s</span>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="throughputChart"></canvas>
+                  <div class="chart-legend">
+                    <span id="chartWindow">last 60 seconds</span
+                    ><span>events delivered / second</span>
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Pipeline topology</h3>
+                  <span id="topologyHealth" class="badge neutral">—</span>
+                </div>
+                <div id="topology" class="topology"></div>
+              </div>
+            </div>
+
+            <div class="grid-2 equal">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Table activity</h3>
+                  <button class="copy" data-refresh="overview">refresh</button>
+                </div>
+                <div class="panel-body tight">
+                  <div id="overviewTables" class="table-wrap"></div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Consumers &amp; lag</h3>
+                  <span class="small muted">caught up when lag = 0</span>
+                </div>
+                <div class="panel-body tight">
+                  <div id="overviewConsumers" class="table-wrap"></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel" style="margin-top: 16px">
+              <div class="panel-head">
+                <h3>Needs attention</h3>
+                <span class="small muted"
+                  >derived from live metrics and tape state</span
+                >
+              </div>
+              <div id="overviewAlerts" class="alert-list"></div>
+            </div>
+            <div class="metric-grid secondary">
+              <div class="metric" id="metricActions">
+                <div class="m-label">
+                  <span>Actions pending</span><span>debounce</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">durable windows waiting to fire</div>
+              </div>
+              <div class="metric" id="metricMcp">
+                <div class="m-label">
+                  <span>MCP waiters</span><span>agents</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">agents blocked on wait_for_change</div>
+              </div>
+              <div class="metric" id="metricErrors">
+                <div class="m-label"><span>Errors</span><span>total</span></div>
+                <div class="m-value">—</div>
+                <div class="m-sub">delivery / transform / sink errors</div>
+              </div>
+              <div class="metric" id="metricRetained">
+                <div class="m-label">
+                  <span>Retained events</span
+                  ><span id="metricRetention">—</span>
+                </div>
+                <div class="m-value">—</div>
+                <div class="m-sub">available for rewind and replay</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- LIVE EVENTS -->
+          <section id="page-events" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Live change stream</h2>
+                <p>
+                  Inspect live changes. Apply filters to restart the tap with
+                  the selected cursor.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="applyFilters" class="btn ghost">
+                  Apply filters</button
+                ><button id="streamToggle" class="btn primary">
+                  Start stream</button
+                ><button id="streamClear" class="btn ghost">Clear view</button>
+              </div>
+            </div>
+            <div class="toolbar">
+              <div class="field">
+                <label>Consumer cursor</label
+                ><input
+                  id="streamConsumer"
+                  value="dashboard"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="field">
+                <label>Tables filter</label
+                ><input
+                  id="streamTables"
+                  placeholder="public.orders, public.payments"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="field">
+                <label>Operations filter</label
+                ><input
+                  id="streamOps"
+                  placeholder="insert, update, delete"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="actions">
+                <span id="streamState" class="stream-state stopped"
+                  >stopped</span
+                ><span id="streamCount" class="badge neutral">0 events</span>
+              </div>
+            </div>
+            <div class="split">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Events</h3>
+                  <span class="small muted">Enter to inspect</span>
+                </div>
+                <div class="table-wrap event-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Time</th>
+                        <th>Table</th>
+                        <th>Operation</th>
+                        <th>Key</th>
+                        <th>Summary</th>
+                      </tr>
+                    </thead>
+                    <tbody id="eventsBody"></tbody>
+                  </table>
+                  <div id="eventsEmpty" class="empty">
+                    <strong>No events yet</strong>Start the stream or generate a
+                    change in the source database.
+                  </div>
+                </div>
+              </div>
+              <div class="panel inspector">
+                <div class="panel-head">
+                  <h3>Event inspector</h3>
+                  <button id="copyEvent" class="copy">copy JSON</button>
+                </div>
+                <div id="changes"></div>
+                <pre id="eventJson">
+Select an event from the stream to inspect its full ChangeEvent payload.</pre>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAPE + REWIND -->
+          <section id="page-tape" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Tape &amp; point-in-time rewind</h2>
+                <p>
+                  Choose a time within the retained range, then preview rows
+                  before writing to a target.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="tapeRefresh" class="btn ghost">
+                  Refresh coverage
+                </button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Tape coverage</h3>
+                <span id="tapeBadge" class="badge neutral">loading</span>
+              </div>
+              <div id="tapeSummary" class="kv"></div>
+              <div class="panel-body tight">
+                <div class="timeline">
+                  <label for="cutoff">Choose a point on the tape</label
+                  ><input type="range" id="cutoff" /><output
+                    id="cutoffTime"
+                  ></output>
+                </div>
+                <div id="tapeTables" class="table-wrap"></div>
+              </div>
+            </div>
+
+            <div class="grid-2 equal" style="margin-top: 16px">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Reconstruct state</h3>
+                  <span class="badge info">read-only preview</span>
+                </div>
+                <div class="panel-body">
+                  <div class="form-grid">
+                    <div class="field">
+                      <label>Table</label><datalist id="tableNames"></datalist
+                      ><input
+                        list="tableNames"
+                        id="rewindTable"
+                        placeholder="public.orders"
+                        spellcheck="false"
+                      />
+                    </div>
+                    <div class="field">
+                      <label>Point in time</label
+                      ><input
+                        id="rewindAt"
+                        value="10m"
+                        placeholder="10m or 2026-01-01T12:00:00Z"
+                        spellcheck="false"
+                      />
+                    </div>
+                    <div class="field wide">
+                      <label>Primary key (optional)</label
+                      ><input
+                        id="rewindKey"
+                        placeholder='{"id":42}'
+                        spellcheck="false"
+                      />
+                    </div>
+                    <div class="field wide">
+                      <label>Target Postgres DSN (needed to apply)</label
+                      ><input
+                        id="rewindDSN"
+                        type="password"
+                        placeholder="postgres://user:pass@host/db"
+                        spellcheck="false"
+                      />
+                    </div>
+                  </div>
+                  <div class="form-actions">
+                    <label class="check"
+                      ><input type="checkbox" id="rewindPartial" /> allow
+                      partial coverage</label
+                    >
+                    <label class="check"
+                      ><input type="checkbox" id="rewindSync" /> sync
+                      deletes</label
+                    >
+                    <label class="check"
+                      ><input type="checkbox" id="rewindYes" /> confirm
+                      destructive</label
+                    >
+                  </div>
+                  <div class="form-actions">
+                    <button id="rewindPreview" class="btn primary">
+                      Preview rows
+                    </button>
+                    <button id="rewindSQL" class="btn ghost">
+                      Preview SQL
+                    </button>
+                    <button id="rewindApply" class="btn danger">
+                      Apply to target DB…
+                    </button>
+                  </div>
+                  <p class="help-text" style="margin-top: 10px">
+                    Preview is safe and read-only. Apply runs in one transaction
+                    on the target database; “sync deletes” also removes live
+                    rows absent from the reconstructed state and requires a
+                    complete snapshot baseline plus confirmation.
+                  </p>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Rewind result</h3>
+                  <button id="copyRewind" class="copy">copy</button>
+                </div>
+                <pre
+                  id="rewindOut"
+                  class="inspector"
+                  style="
+                    margin: 0;
+                    padding: 13px;
+                    max-height: 470px;
+                    overflow: auto;
+                  "
+                >
+Choose a table and time, then preview the reconstructed rows.</pre>
+              </div>
+            </div>
+          </section>
+
+          <!-- REPLAY -->
+          <section id="page-replay" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Replay retained changes</h2>
+                <p>
+                  Choose a time range and destination. A dry run counts matches
+                  without sending events.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="replayRefresh" class="btn ghost">
+                  Refresh jobs
+                </button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>New replay job</h3>
+                <span class="badge neutral">at-least-once</span>
+              </div>
+              <div class="panel-body">
+                <div class="form-grid">
+                  <div class="field">
+                    <label>From</label
+                    ><input
+                      id="replayFrom"
+                      placeholder="1h or 2026-01-01T12:00:00Z"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>To</label
+                    ><input
+                      id="replayTo"
+                      placeholder="now"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Tables</label
+                    ><input
+                      id="replayTables"
+                      placeholder="public.orders"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Operations</label
+                    ><input
+                      id="replayOps"
+                      placeholder="insert, update"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Target</label
+                    ><select id="replayTarget">
+                      <option value="primary">Primary output</option>
+                      <option value="actions">All action rules</option>
+                      <option value="custom">Specific action…</option>
+                    </select>
+                  </div>
+                  <div class="field hidden" id="replayCustomWrap">
+                    <label>Action name</label
+                    ><input
+                      id="replayCustom"
+                      placeholder="order-paid"
+                      spellcheck="false"
+                    />
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <label class="check"
+                    ><input type="checkbox" id="replayDry" checked /> dry run
+                    (scan and match only)</label
+                  >
+                  <label class="check"
+                    ><input type="checkbox" id="replayContinue" /> continue on
+                    delivery errors</label
+                  >
+                  <button
+                    id="replaySubmit"
+                    class="btn primary"
+                    style="margin-left: auto"
+                  >
+                    Start replay
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="panel" style="margin-top: 16px">
+              <div class="panel-head">
+                <h3>Replay jobs</h3>
+                <span id="replayJobCount" class="badge neutral">0</span>
+              </div>
+              <div class="panel-body tight">
+                <div id="replayJobs" class="table-wrap tall"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- AUDIT -->
+          <section id="page-audit" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Audit chain verification</h2>
+                <p>
+                  Check retained events against the hash chain and available
+                  signed checkpoints.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="verifyRun" class="btn primary">
+                  Run verification
+                </button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="audit-hero">
+                <div>
+                  <div id="auditTitle" class="title">Not run yet</div>
+                  <div id="auditDesc" class="desc">
+                    Run verification to check the retained tape against the
+                    always-on hash chain and signed checkpoints.
+                  </div>
+                </div>
+                <span id="auditBadge" class="badge neutral">idle</span>
+              </div>
+              <div id="auditMetrics" class="audit-metrics"></div>
+              <div
+                id="auditIssues"
+                class="table-wrap"
+                style="max-height: 300px"
+              ></div>
+              <div class="panel-foot">
+                Exit code 1 in <code>kaptanto verify</code> means the tape did
+                not verify. Checkpoint files live next to the event log under
+                the data directory.
+              </div>
+            </div>
+            <div class="panel" style="margin-top: 16px">
+              <div class="panel-head">
+                <h3>Raw report</h3>
+                <button id="copyVerify" class="copy">copy JSON</button>
+              </div>
+              <pre
+                id="auditRaw"
+                class="inspector"
+                style="
+                  margin: 0;
+                  padding: 13px;
+                  max-height: 440px;
+                  overflow: auto;
+                "
+              >
+No report yet.</pre>
+            </div>
+          </section>
+
+          <!-- DLQ -->
+          <section id="page-dlq" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Dead-letter queue</h2>
+                <p>
+                  Inspect failed deliveries before retrying or removing an
+                  entry.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="dlqRefresh" class="btn ghost">Refresh</button>
+              </div>
+            </div>
+            <div class="split">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Parked events</h3>
+                  <input
+                    type="search"
+                    id="searchDLQ"
+                    placeholder="Filter failures…"
+                    aria-label="Filter failures"
+                  /><span id="dlqCount" class="badge neutral">0</span>
+                </div>
+                <div class="table-wrap tall">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Consumer</th>
+                        <th>Table</th>
+                        <th>Attempts</th>
+                        <th>Reason</th>
+                        <th>Created</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dlqBody"></tbody>
+                  </table>
+                  <div id="dlqEmpty" class="empty">
+                    <strong>No dead letters</strong>All configured sinks and
+                    actions are delivering successfully.
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Entry inspector</h3>
+                  <span id="dlqSelectedId" class="small muted"
+                    >none selected</span
+                  >
+                </div>
+                <pre
+                  id="dlqPayload"
+                  class="inspector"
+                  style="
+                    margin: 0;
+                    padding: 13px;
+                    max-height: 420px;
+                    overflow: auto;
+                  "
+                >
+Select a dead-lettered event to inspect it.</pre>
+                <div class="panel-body">
+                  <div class="field">
+                    <label>Replay target</label
+                    ><select id="dlqTarget">
+                      <option value="primary">Primary output</option>
+                      <option value="actions">All actions</option>
+                      <option value="custom">Specific action…</option>
+                    </select>
+                  </div>
+                  <div
+                    class="field hidden"
+                    id="dlqCustomWrap"
+                    style="margin-top: 8px"
+                  >
+                    <label>Action name</label
+                    ><input
+                      id="dlqCustom"
+                      placeholder="order-paid"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div class="form-actions">
+                    <button id="dlqReplay" class="btn primary">
+                      Replay selected
+                    </button>
+                    <button id="dlqDelete" class="btn danger">Delete…</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ACTIONS -->
+          <section id="page-actions" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Action rules</h2>
+                <p>
+                  Inspect matching conditions, delivery windows and execution
+                  counts.
+                </p>
+              </div>
+              <div class="actions">
+                <button id="actionsRefresh" class="btn ghost">Refresh</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div id="actionsGrid" class="actions-grid"></div>
+            </div>
+          </section>
+
+          <!-- DOCTOR -->
+          <section id="page-doctor" class="page-section">
+            <div class="section-head">
+              <div>
+                <h2>Readiness doctor</h2>
+                <p>Check source readiness and review suggested fixes.</p>
+              </div>
+              <div class="actions">
+                <button id="doctorRun" class="btn primary">Run doctor</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Checks</h3>
+                <span id="doctorBadge" class="badge neutral">not run</span>
+              </div>
+              <div id="doctorGrid" class="doctor-grid">
+                <div class="empty">
+                  <strong>No checks yet</strong>Run doctor to inspect source
+                  readiness and copy fix SQL when something is wrong.
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="modalRoot" aria-label="Confirmation"></dialog>
+    <dialog id="palette" aria-label="Commands">
+      <input
+        type="search"
+        aria-label="Find a command"
+        placeholder="Find a page or run a command…"
+        id="find"
+      />
+      <div id="results"></div>
+    </dialog>
+    <div aria-live="polite" id="toasts" class="toasts"></div>
+
+    <script src="/dashboard/console.js"></script>
+  </body>
+</html>

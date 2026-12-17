@@ -25,13 +25,24 @@ var envRefRegex = regexp.MustCompile(`^\$\{[A-Za-z_][A-Za-z0-9_]*\}$`)
 // BuildConsumers validates all configured actions and returns router.Consumer
 // instances ready for registration. Uses DefaultRegistry for type lookup.
 func BuildConsumers(cfg *config.Config, m *observability.KaptantoMetrics) ([]router.Consumer, error) {
-	return BuildConsumersWithRegistry(cfg, m, DefaultRegistry)
+	return BuildConsumersWithOptions(cfg, RuntimeOptions{Metrics: m, Registry: DefaultRegistry})
 }
 
 // BuildConsumersWithRegistry is the testable variant that accepts an explicit registry.
 func BuildConsumersWithRegistry(cfg *config.Config, m *observability.KaptantoMetrics, reg *Registry) ([]router.Consumer, error) {
+	return BuildConsumersWithOptions(cfg, RuntimeOptions{Metrics: m, Registry: reg})
+}
+
+// BuildConsumersWithOptions builds action consumers with optional stateful
+// windowing (debounce/coalesce) backed by opts.PendingStore.
+func BuildConsumersWithOptions(cfg *config.Config, opts RuntimeOptions) ([]router.Consumer, error) {
 	if len(cfg.Actions) == 0 {
 		return nil, nil
+	}
+	m := opts.Metrics
+	reg := opts.Registry
+	if reg == nil {
+		reg = DefaultRegistry
 	}
 
 	seen := make(map[string]struct{}, len(cfg.Actions))
@@ -61,9 +72,14 @@ func BuildConsumersWithRegistry(cfg *config.Config, m *observability.KaptantoMet
 			Tables:     a.Match.Tables,
 			Operations: a.Match.Operations,
 			Where:      a.Match.Where,
+			Changed:    a.Match.Changed,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("action %q: %w", a.Name, err)
+		}
+		policy, err := parseWindowPolicy(a)
+		if err != nil {
+			return nil, err
 		}
 
 		var whCfg config.WebhookSinkConfig
@@ -108,8 +124,12 @@ func BuildConsumersWithRegistry(cfg *config.Config, m *observability.KaptantoMet
 		}
 		inner.SetMetrics(m)
 
+		var wrapped router.Consumer = inner
+		if policy != nil && opts.PendingStore != nil {
+			wrapped = newWindowConsumer(consumerID, inner, *policy, opts.PendingStore, opts)
+		}
 		consumers = append(consumers, &matchConsumer{
-			inner:   inner,
+			inner:   wrapped,
 			matcher: matcher,
 			m:       m,
 			id:      consumerID,
@@ -265,6 +285,9 @@ func (c *matchConsumer) ID() string { return c.id }
 // Malformed row JSON that prevents the filter from deciding is returned as a
 // permanent delivery error so the router dead-letters instead of retrying.
 func (c *matchConsumer) Deliver(ctx context.Context, e eventlog.LogEntry) error {
+	if err := e.MaterializeEvent(); err != nil {
+		return &router.PermanentError{Cause: err.Error()}
+	}
 	matched, err := c.matcher.Match(e.Event)
 	if err != nil {
 		return &router.PermanentError{Cause: err.Error()}
@@ -305,6 +328,15 @@ func (c *matchConsumer) Close() {
 	if cl, ok := c.inner.(closer); ok {
 		cl.Close()
 	}
+}
+
+// Start begins any background scheduler exposed by the inner consumer.
+func (c *matchConsumer) Start(ctx context.Context) error {
+	if st, ok := c.inner.(Starter); ok {
+		return st.Start(ctx)
+	}
+	<-ctx.Done()
+	return nil
 }
 
 // SetMetrics delegates to the inner consumer.

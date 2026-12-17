@@ -39,6 +39,15 @@ type KaptantoMetrics struct {
 	VectorSkippedTotal      *prometheus.CounterVec   // vector_skipped_total{reason}
 	VectorEmbedLatency      prometheus.Histogram     // vector_embed_latency_seconds
 	MongoSkippedDocsTotal   *prometheus.CounterVec   // mongodb_skipped_docs_total{reason}
+	EventsCapturedTotal     *prometheus.CounterVec   // kaptanto_events_captured_total{table,operation}
+	BackfillRowsTotal       *prometheus.CounterVec   // kaptanto_backfill_rows_total{table}
+	DLQDepth                prometheus.Gauge         // kaptanto_dlq_depth
+	ActionPending           prometheus.Gauge         // kaptanto_action_pending
+	ActionCoalescedTotal    *prometheus.CounterVec   // kaptanto_action_debounce_coalesced_total{consumer}
+	ActionWindowEmitted     *prometheus.CounterVec   // kaptanto_action_window_emitted_total{consumer}
+	MCPWaitCallsTotal       *prometheus.CounterVec   // mcp_wait_calls_total{outcome}
+	MCPWaitActive           prometheus.Gauge         // mcp_wait_active
+	MCPWaitDuration         prometheus.Histogram     // mcp_wait_duration_seconds
 }
 
 // NewKaptantoMetrics creates a KaptantoMetrics with a fresh custom Prometheus
@@ -155,6 +164,43 @@ func NewKaptantoMetrics() *KaptantoMetrics {
 			Name: "mongodb_skipped_docs_total",
 			Help: "Total MongoDB change stream documents skipped after decode/normalize failure, labeled by reason.",
 		}, []string{"reason"}),
+		EventsCapturedTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaptanto_events_captured_total",
+			Help: "Total events captured into the event log, labeled by table and operation.",
+		}, []string{"table", "operation"}),
+		BackfillRowsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaptanto_backfill_rows_total",
+			Help: "Total snapshot rows emitted by backfill, labeled by table.",
+		}, []string{"table"}),
+		DLQDepth: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "kaptanto_dlq_depth",
+			Help: "Number of entries currently waiting in the dead-letter queue.",
+		}),
+		ActionPending: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "kaptanto_action_pending",
+			Help: "Number of durable pending action windows waiting to fire.",
+		}),
+		ActionCoalescedTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaptanto_action_debounce_coalesced_total",
+			Help: "Total matching events coalesced into an existing action window, labeled by consumer.",
+		}, []string{"consumer"}),
+		ActionWindowEmitted: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kaptanto_action_window_emitted_total",
+			Help: "Total action windows dispatched after their debounce/coalesce delay, labeled by consumer.",
+		}, []string{"consumer"}),
+		MCPWaitCallsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "mcp_wait_calls_total",
+			Help: "Total MCP wait_for_change calls, labeled by outcome (ok|timeout|error|denied).",
+		}, []string{"outcome"}),
+		MCPWaitActive: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "mcp_wait_active",
+			Help: "Number of MCP wait_for_change calls currently blocked waiting for events.",
+		}),
+		MCPWaitDuration: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name:    "mcp_wait_duration_seconds",
+			Help:    "Duration of MCP wait_for_change calls in seconds.",
+			Buckets: prometheus.DefBuckets,
+		}),
 	}
 	reg.MustRegister(
 		m.EventsDelivered,
@@ -183,6 +229,15 @@ func NewKaptantoMetrics() *KaptantoMetrics {
 		m.VectorSkippedTotal,
 		m.VectorEmbedLatency,
 		m.MongoSkippedDocsTotal,
+		m.EventsCapturedTotal,
+		m.BackfillRowsTotal,
+		m.DLQDepth,
+		m.ActionPending,
+		m.ActionCoalescedTotal,
+		m.ActionWindowEmitted,
+		m.MCPWaitCallsTotal,
+		m.MCPWaitActive,
+		m.MCPWaitDuration,
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 	)
