@@ -10,6 +10,9 @@ export default extendConfig(baseConfig, () => {
         input: ["src/entry.cloudflare-pages.tsx", "@qwik-city-plan"],
       },
     },
-    plugins: [cloudflarePagesAdapter()],
+    plugins: [cloudflarePagesAdapter({
+      // Keep public/sitemap.xml and let the Worker handle legacy query links at /.
+      ssg: { include: ["/docs/*"], exclude: ["/"], origin: "https://kaptan.to", sitemapOutFile: null },
+    })],
   };
 });

@@ -86,13 +86,25 @@ async function main() {
 
     await assertPageRenders("/", ["Kaptanto", "get.kaptan.to"]);
     await assertPageRenders("/docs/", [
-      "Documentation index",
+      "Kaptanto documentation",
       "/docs/docs-intro",
     ]);
-    await assertPageRenders("/docs/docs-intro", [
+    await assertPageRenders("/docs/docs-intro/", [
       "Kaptanto Docs",
       "docs-intro",
     ]);
+
+    const legacy = await fetch(`${BASE}/?doc=docs-benchmarks`, {
+      redirect: "manual",
+    });
+    if (
+      legacy.status !== 301 ||
+      legacy.headers.get("location") !== "/docs/docs-benchmarks/"
+    ) {
+      throw new Error(
+        "Legacy benchmark URL did not redirect to the canonical guide",
+      );
+    }
 
     console.log("--- rendered smoke check passed ---");
   } catch (err) {

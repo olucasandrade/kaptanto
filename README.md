@@ -1,5 +1,7 @@
 # Kaptanto
 
+[Quick start](https://kaptan.to/docs/docs-quickstart/) · [CDC benchmarks and methodology](https://kaptan.to/docs/docs-benchmarks/)
+
 Every insert, update, and delete from your Postgres or MongoDB database, streamed the moment it happens, as one static Go binary.
 
 *"Kaptanto" means "who captures" in Esperanto.*
@@ -10,8 +12,8 @@ Every insert, update, and delete from your Postgres or MongoDB database, streame
   --tables public.orders,public.payments \
   --output stdout
 
-{"op":"insert","table":"orders","after":{"id":1234,"status":"pending","total":99.99}}
-{"op":"update","table":"orders","before":{"status":"pending"},"after":{"status":"shipped"}}
+{"operation":"insert","table":"orders","after":{"id":1234,"status":"pending","total":99.99}}
+{"operation":"update","table":"orders","before":{"status":"pending"},"after":{"status":"shipped"}}
 ```
 
 ## How it works

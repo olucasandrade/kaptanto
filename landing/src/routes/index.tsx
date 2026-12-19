@@ -1,8 +1,9 @@
-import { component$, useSignal, useVisibleTask$ } from "@builder.io/qwik";
-import type { DocumentHead } from "@builder.io/qwik-city";
+import { component$, useVisibleTask$ } from "@builder.io/qwik";
+import type { DocumentHead, RequestHandler } from "@builder.io/qwik-city";
 import { Nav } from "../components/nav/Nav";
 import { LandingPage } from "../components/landing/LandingPage";
-import { DocsViewer } from "../components/docs/DocsViewer";
+import { SEO_DOCS_MAP } from "../data/docs";
+import { docHref } from "../data/docs-html";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -31,64 +32,17 @@ const jsonLd = {
       downloadUrl: "https://get.kaptan.to",
       softwareVersion: "1.1.0",
     },
-    {
-      "@type": "FAQPage",
-      mainEntity: [
-        {
-          "@type": "Question",
-          name: "Does Kaptanto require Kafka?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "No. Kaptanto can run as a standalone binary without Kafka.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "Which databases are supported?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Kaptanto supports Postgres and MongoDB.",
-          },
-        },
-      ],
-    },
   ],
 };
 
-// currentDoc: null = landing page, string = docs viewer
-export default component$(() => {
-  const currentDoc = useSignal<string | null>(null);
+export const onGet: RequestHandler = ({ url, redirect }) => {
+  const doc = url.searchParams.get("doc");
+  if (doc && SEO_DOCS_MAP.has(doc)) throw redirect(301, docHref(doc));
+};
 
-  // Read initial route from URL and keep in sync with browser history.
+export default component$(() => {
   // eslint-disable-next-line qwik/no-use-visible-task
   useVisibleTask$(() => {
-    const readUrl = () => {
-      const path = window.location.pathname;
-      const qs = new URLSearchParams(window.location.search);
-      if (path.startsWith("/docs/")) {
-        const slug = path.split("/docs/")[1].replace(/\/$/, "");
-        currentDoc.value = slug || null;
-      } else {
-        currentDoc.value = qs.get("doc");
-      }
-    };
-
-    readUrl();
-    const qs = new URLSearchParams(window.location.search);
-    if (!qs.get("doc") && window.location.hash) {
-      const id = window.location.hash.slice(1);
-      requestAnimationFrame(() => {
-        document.getElementById(id)?.scrollIntoView();
-      });
-    }
-    window.addEventListener("popstate", readUrl);
-    return () => window.removeEventListener("popstate", readUrl);
-  });
-
-  // Scroll reveal: observe all .sr elements that haven't been revealed yet.
-  // eslint-disable-next-line qwik/no-use-visible-task
-  useVisibleTask$(({ track }) => {
-    track(() => currentDoc.value);
     const obs = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -106,18 +60,14 @@ export default component$(() => {
 
   return (
     <>
-      <Nav currentDoc={currentDoc} />
-      {currentDoc.value ? (
-        <DocsViewer currentDoc={currentDoc} />
-      ) : (
-        <LandingPage currentDoc={currentDoc} />
-      )}
+      <Nav />
+      <LandingPage />
     </>
   );
 });
 
 export const head: DocumentHead = {
-  title: "Kaptanto — Universal Database CDC",
+  title: "PostgreSQL and MongoDB CDC | Kaptanto",
   meta: [
     { name: "author", content: "Kaptanto" },
     { name: "application-name", content: "Kaptanto" },
@@ -140,7 +90,7 @@ export const head: DocumentHead = {
     { property: "og:type", content: "website" },
     { property: "og:locale", content: "en_US" },
     { property: "og:site_name", content: "Kaptanto" },
-    { property: "og:title", content: "Kaptanto — Universal Database CDC" },
+    { property: "og:title", content: "PostgreSQL and MongoDB CDC | Kaptanto" },
     {
       property: "og:description",
       content:
@@ -154,7 +104,7 @@ export const head: DocumentHead = {
     { property: "og:image:type", content: "image/png" },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:site", content: "@kaptanto" },
-    { name: "twitter:title", content: "Kaptanto — Universal Database CDC" },
+    { name: "twitter:title", content: "PostgreSQL and MongoDB CDC | Kaptanto" },
     {
       name: "twitter:description",
       content:

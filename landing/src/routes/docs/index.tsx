@@ -7,12 +7,15 @@ export default component$(() => {
     <main class="seo-docs">
       <div class="seo-wrap">
         <p class="seo-kicker">Kaptanto Documentation</p>
-        <h1>Documentation index</h1>
-        <p>Browse all documentation pages in crawlable URLs.</p>
+        <h1>Kaptanto documentation</h1>
+        <p>
+          Set up Postgres or MongoDB change capture, choose an output, and check
+          delivery guarantees.
+        </p>
         <ul>
           {SEO_DOCS.map((d) => (
             <li key={d.slug}>
-              <a href={`/docs/${d.slug}`}>{d.title}</a>
+              <a href={`/docs/${d.slug}/`}>{d.title}</a>
               <span>{d.description}</span>
             </li>
           ))}
@@ -28,7 +31,7 @@ export const head: DocumentHead = {
     {
       name: "description",
       content:
-        "Crawlable documentation index for Kaptanto CDC guides and references.",
+        "Configure Postgres or MongoDB change capture, choose an output, and check delivery guarantees.",
     },
   ],
 };

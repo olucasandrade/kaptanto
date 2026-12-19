@@ -1,10 +1,5 @@
 import { component$, useSignal, useVisibleTask$ } from "@builder.io/qwik";
-import type { Signal } from "@builder.io/qwik";
 import { Pipeline3D } from "./Pipeline3D";
-
-interface HeroProps {
-  currentDoc: Signal<string | null>;
-}
 
 const STREAM_EVENTS = [
   { cls: "si", op: "INSERT", name: "orders #4821" },
@@ -23,7 +18,7 @@ const STREAM_EVENTS = [
 
 const DOUBLED = [...STREAM_EVENTS, ...STREAM_EVENTS];
 
-export const Hero = component$<HeroProps>(({ currentDoc }) => {
+export const Hero = component$(() => {
   const glitchMounted = useSignal(false);
   const htRef = useSignal<HTMLElement>();
 
@@ -70,15 +65,7 @@ export const Hero = component$<HeroProps>(({ currentDoc }) => {
             <a href="#install" class="bg">
               Install now
             </a>
-            <a
-              href="/?doc=docs-intro"
-              onClick$={(e) => {
-                e.preventDefault();
-                currentDoc.value = "docs-intro";
-                window.scrollTo(0, 0);
-              }}
-              class="bo"
-            >
+            <a href="/docs/docs-intro/" class="bo">
               Read the docs
             </a>
           </div>
