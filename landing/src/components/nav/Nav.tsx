@@ -5,19 +5,14 @@ import {
   useSignal,
   useVisibleTask$,
 } from "@builder.io/qwik";
-import type { Signal } from "@builder.io/qwik";
 import { useLocation } from "@builder.io/qwik-city";
 import { isDocsPath } from "../../data/docs-html";
 
-interface NavProps {
-  currentDoc: Signal<string | null>;
-}
-
-export const Nav = component$<NavProps>(({ currentDoc }) => {
+export const Nav = component$(() => {
   const loc = useLocation();
   const docsRoute = isDocsPath(loc.url.pathname);
   const isMenuOpen = useSignal(false);
-  const isLanding = !currentDoc.value;
+  const isLanding = !docsRoute;
   const stars = useSignal<string | null>(null);
 
   useOnDocument(
@@ -67,54 +62,21 @@ export const Nav = component$<NavProps>(({ currentDoc }) => {
         />
       )}
       <div class="ni">
-        <a
-          href="/"
-          class="nb"
-          onClick$={(e) => {
-            isMenuOpen.value = false;
-            if (docsRoute) return;
-            e.preventDefault();
-            currentDoc.value = null;
-          }}
-        >
+        <a href="/" class="nb">
           <img src="/logo.png" alt="Kaptanto logo" class="nlg" />
           kaptanto
         </a>
         <div class={`nl${isMenuOpen.value ? " open" : ""}`} id="navL">
-          <a
-            href="/"
-            onClick$={(e) => {
-              isMenuOpen.value = false;
-              if (docsRoute) return;
-              e.preventDefault();
-              currentDoc.value = null;
-              window.scrollTo(0, 0);
-            }}
-            data-p="landing"
-            class={isLanding ? "a" : ""}
-          >
+          <a href="/" data-p="landing" class={isLanding ? "a" : ""}>
             Home
           </a>
-          <a
-            href={docsRoute ? "/docs/docs-intro" : "/?doc=docs-intro"}
-            onClick$={(e) => {
-              isMenuOpen.value = false;
-              if (docsRoute) return;
-              e.preventDefault();
-              currentDoc.value = "docs-intro";
-              window.scrollTo(0, 0);
-            }}
-            data-p="docs"
-            class={currentDoc.value ? "a" : ""}
-          >
+          <a href="/docs/" data-p="docs" class={docsRoute ? "a" : ""}>
             Docs
           </a>
           <a
             href={docsRoute ? "/#features" : "#features"}
             onClick$={() => {
               isMenuOpen.value = false;
-              if (docsRoute) return;
-              currentDoc.value = null;
             }}
           >
             Features
@@ -123,8 +85,6 @@ export const Nav = component$<NavProps>(({ currentDoc }) => {
             href={docsRoute ? "/#compare" : "#compare"}
             onClick$={() => {
               isMenuOpen.value = false;
-              if (docsRoute) return;
-              currentDoc.value = null;
             }}
           >
             Compare
@@ -133,23 +93,11 @@ export const Nav = component$<NavProps>(({ currentDoc }) => {
             href={docsRoute ? "/#changelog" : "#changelog"}
             onClick$={() => {
               isMenuOpen.value = false;
-              if (docsRoute) return;
-              currentDoc.value = null;
             }}
           >
             Changelog
           </a>
-          <a
-            href={docsRoute ? "/docs/docs-benchmarks" : "/?doc=docs-benchmarks"}
-            onClick$={(e) => {
-              isMenuOpen.value = false;
-              if (docsRoute) return;
-              e.preventDefault();
-              currentDoc.value = "docs-benchmarks";
-              window.scrollTo(0, 0);
-            }}
-            data-p="docs"
-          >
+          <a href="/docs/docs-benchmarks/" data-p="docs">
             Benchmarks
           </a>
           <a

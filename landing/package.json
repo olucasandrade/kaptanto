@@ -23,7 +23,8 @@
     "serve": "wrangler pages dev ./dist --compatibility-flags=nodejs_als",
     "start": "vite --open --mode ssr",
     "qwik": "qwik",
-    "test": "vitest run"
+    "test": "vitest run",
+    "postbuild": "node test/check-built-sitemap.mjs"
   },
   "devDependencies": {
     "@builder.io/qwik": "^1.19.1",

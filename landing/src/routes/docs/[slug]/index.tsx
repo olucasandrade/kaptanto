@@ -39,7 +39,7 @@ export default component$(() => {
         <div class="seo-wrap">
           <h1>Documentation page not found</h1>
           <p>
-            Return to the <a href="/docs">documentation index</a>.
+            Return to the <a href="/docs/">documentation index</a>.
           </p>
         </div>
       </main>
@@ -48,7 +48,7 @@ export default component$(() => {
 
   return (
     <>
-      <Nav currentDoc={currentDoc} />
+      <Nav />
       <DocsViewer currentDoc={currentDoc} />
     </>
   );
@@ -69,7 +69,7 @@ export const head: DocumentHead = ({ params }) => {
     };
   }
 
-  const canonical = `https://kaptan.to/docs/${doc.slug}`;
+  const canonical = `https://kaptan.to/docs/${doc.slug}/`;
   return {
     title: `${doc.title} | Kaptanto Docs`,
     meta: [

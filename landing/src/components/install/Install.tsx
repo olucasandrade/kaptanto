@@ -1,13 +1,8 @@
 import { component$, useSignal } from "@builder.io/qwik";
-import type { Signal } from "@builder.io/qwik";
-
-interface InstallProps {
-  currentDoc: Signal<string | null>;
-}
 
 type Tab = "curl" | "docker" | "src";
 
-export const Install = component$<InstallProps>(({ currentDoc }) => {
+export const Install = component$(() => {
   const activeTab = useSignal<Tab>("curl");
 
   return (
@@ -99,17 +94,7 @@ export const Install = component$<InstallProps>(({ currentDoc }) => {
                 <code>--output nats|sqs|kafka|pubsub|rabbitmq</code> to push
                 directly to a queue. All of these require{" "}
                 <code>--auth-token</code> (or <code>--insecure</code> for local
-                dev) — see the{" "}
-                <a
-                  href="/?doc=docs-config"
-                  onClick$={(e) => {
-                    e.preventDefault();
-                    currentDoc.value = "docs-config";
-                    window.scrollTo(0, 0);
-                  }}
-                >
-                  Configuration
-                </a>{" "}
+                dev) — see the <a href="/docs/docs-config/">Configuration</a>{" "}
                 docs.
               </p>
             </div>
@@ -147,26 +132,10 @@ export const Install = component$<InstallProps>(({ currentDoc }) => {
         </div>
 
         <div class="qs-links sr">
-          <a
-            href="/?doc=docs-quickstart"
-            onClick$={(e) => {
-              e.preventDefault();
-              currentDoc.value = "docs-quickstart";
-              window.scrollTo(0, 0);
-            }}
-            class="bo"
-          >
+          <a href="/docs/docs-quickstart/" class="bo">
             Full quick start →
           </a>
-          <a
-            href="/?doc=docs-config"
-            onClick$={(e) => {
-              e.preventDefault();
-              currentDoc.value = "docs-config";
-              window.scrollTo(0, 0);
-            }}
-            class="qs-cfg"
-          >
+          <a href="/docs/docs-config/" class="qs-cfg">
             Config reference
           </a>
         </div>

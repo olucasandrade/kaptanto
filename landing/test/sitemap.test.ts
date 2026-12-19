@@ -12,8 +12,10 @@ import { SEO_DOCS } from "../src/data/docs";
 const CANONICAL = "https://kaptan.to";
 const sitemap = readFileSync(join(__dirname, "../public/sitemap.xml"), "utf8");
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-const docUrls = urls.filter((u) => u.startsWith(`${CANONICAL}/docs/`));
-const docSlugs = docUrls.map((u) => u.slice(`${CANONICAL}/docs/`.length));
+const docUrls = urls.filter(
+  (u) => u.startsWith(`${CANONICAL}/docs/`) && u !== `${CANONICAL}/docs/`,
+);
+const docSlugs = docUrls.map((u) => u.slice(`${CANONICAL}/docs/`.length, -1));
 
 describe("sitemap.xml", () => {
   it("uses the canonical kaptan.to domain for every URL", () => {
@@ -25,7 +27,7 @@ describe("sitemap.xml", () => {
 
   it("includes the homepage and docs index", () => {
     expect(urls).toContain(`${CANONICAL}/`);
-    expect(urls).toContain(`${CANONICAL}/docs`);
+    expect(urls).toContain(`${CANONICAL}/docs/`);
   });
 
   it("lists every SEO doc slug exactly once", () => {

@@ -1,16 +1,11 @@
 import { component$ } from "@builder.io/qwik";
-import type { Signal } from "@builder.io/qwik";
 import { Hero } from "../hero/Hero";
 import { Install } from "../install/Install";
 
-interface LandingPageProps {
-  currentDoc: Signal<string | null>;
-}
-
-export const LandingPage = component$<LandingPageProps>(({ currentDoc }) => {
+export const LandingPage = component$(() => {
   return (
     <div id="pg-landing">
-      <Hero currentDoc={currentDoc} />
+      <Hero />
 
       {/* Features */}
       <section class="sec" id="features">
@@ -311,7 +306,7 @@ export const LandingPage = component$<LandingPageProps>(({ currentDoc }) => {
         </div>
       </section>
 
-      <Install currentDoc={currentDoc} />
+      <Install />
 
       {/* Compare */}
       <section class="sec" id="compare">
@@ -607,15 +602,7 @@ export const LandingPage = component$<LandingPageProps>(({ currentDoc }) => {
           <a href="#install" class="bg">
             Install now
           </a>
-          <a
-            href="/?doc=docs-intro"
-            onClick$={(e) => {
-              e.preventDefault();
-              currentDoc.value = "docs-intro";
-              window.scrollTo(0, 0);
-            }}
-            class="bo"
-          >
+          <a href="/docs/docs-intro/" class="bo">
             Read the docs
           </a>
         </div>
@@ -646,36 +633,9 @@ export const LandingPage = component$<LandingPageProps>(({ currentDoc }) => {
             </div>
             <div class="fcol">
               <h4>Resources</h4>
-              <a
-                href="/?doc=docs-intro"
-                onClick$={(e) => {
-                  e.preventDefault();
-                  currentDoc.value = "docs-intro";
-                  window.scrollTo(0, 0);
-                }}
-              >
-                Docs
-              </a>
-              <a
-                href="/?doc=docs-quickstart"
-                onClick$={(e) => {
-                  e.preventDefault();
-                  currentDoc.value = "docs-quickstart";
-                  window.scrollTo(0, 0);
-                }}
-              >
-                Quick Start
-              </a>
-              <a
-                href="/?doc=docs-config"
-                onClick$={(e) => {
-                  e.preventDefault();
-                  currentDoc.value = "docs-config";
-                  window.scrollTo(0, 0);
-                }}
-              >
-                Config
-              </a>
+              <a href="/docs/docs-intro/">Docs</a>
+              <a href="/docs/docs-quickstart/">Quick Start</a>
+              <a href="/docs/docs-config/">Config</a>
             </div>
             <div class="fcol">
               <h4>Community</h4>

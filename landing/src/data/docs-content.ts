@@ -231,7 +231,7 @@ ALTER TABLE payments REPLICA IDENTITY FULL;</div>
     body: `
 <h2 class="dh2">Guarantees</h2>
 <table class="dtbl"><thead><tr><th>Guarantee</th><th>Description</th></tr></thead><tbody>
-<tr><td>Consistency</td><td>Every row-level event is delivered at least once</td></tr>
+<tr><td>Consistency</td><td>Acknowledged sinks retry delivery. stdout has no acknowledgement.</td></tr>
 <tr><td>Ordering</td><td>Events arrive in commit order within a message group</td></tr>
 <tr><td>Throughput</td><td>Parallelized delivery across partitions</td></tr>
 <tr><td>Resilience</td><td>Poison pill isolation — failed events don't halt the pipeline</td></tr>
@@ -1592,7 +1592,7 @@ export const onNewOrder = inngest.createFunction(
     sub: "Throughput and latency results vs. Debezium, Sequin, and PeerDB across 5 scenarios.",
     body: `
 <p class="dp">Tested on GitHub Actions ubuntu-latest (4 vCPU, 16 GB RAM), Postgres 16, 5 CDC scenarios, 2026-07-04. Eight tools ran concurrently from the same database; all numbers reflect shared-CPU conditions.</p>
-<div class="dcall"><p><strong>Reproducing this run:</strong> the harness lives in <code>bench/</code> and is driven by <code>docker compose</code> plus <code>go run ./cmd/scenarios</code> — see the repo's <code>bench/README.md</code>. <code>bench/results/REPORT.md</code> in the repository tracks the most recent local run for development purposes and may show different numbers than the CI run summarized here; treat the table below as the current published result.</p></div>
+<div class="dcall"><p><strong>Reproducing this run:</strong> the harness lives in <code>bench/</code> and is driven by <code>docker compose</code> plus <code>go run ./cmd/scenarios</code> — see the <a href="https://github.com/olucasandrade/kaptanto/tree/v1.1.0/bench">versioned benchmark harness</a>. <code>bench/results/REPORT.md</code> in the repository tracks the most recent local run for development purposes and may show different numbers than the CI run summarized here; treat the table below as the current published result.</p></div>
 
 <h2 class="dh2">Executive Summary</h2>
 <div class="bench-winners">

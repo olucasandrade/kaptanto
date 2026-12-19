@@ -38,8 +38,8 @@ describe("crawlable /docs/[slug] routes render real docs HTML", () => {
   it("rewrites in-doc go() links to crawlable /docs/ hrefs", () => {
     const html = renderDocPageHtml("docs-intro");
     expect(html).toBeTruthy();
-    expect(html).toContain('href="/docs/docs-quickstart"');
-    expect(html).toContain('href="/docs/docs-schema"');
+    expect(html).toContain('href="/docs/docs-quickstart/"');
+    expect(html).toContain('href="/docs/docs-schema/"');
     expect(html).not.toContain('onclick="go(');
   });
 
@@ -52,7 +52,7 @@ describe("crawlable /docs/[slug] routes render real docs HTML", () => {
       );
       for (const target of targets) {
         expect(html, `${slug} missing href for ${target}`).toContain(
-          `href="/docs/${target}"`,
+          `href="/docs/${target}/"`,
         );
       }
       expect(html, `${slug} still has SPA-only go()`).not.toContain(

@@ -1,36 +1,13 @@
 import { component$, useVisibleTask$ } from "@builder.io/qwik";
 import type { Signal } from "@builder.io/qwik";
-import { useLocation } from "@builder.io/qwik-city";
 import { SIDEBAR } from "../../data/docs-content";
-import { isDocsPath, renderDocPageHtml } from "../../data/docs-html";
+import { docHref, renderDocPageHtml } from "../../data/docs-html";
 
 interface DocsViewerProps {
   currentDoc: Signal<string | null>;
 }
 
 export const DocsViewer = component$<DocsViewerProps>(({ currentDoc }) => {
-  const loc = useLocation();
-  const docsRoute = isDocsPath(loc.url.pathname);
-
-  // Register window.__go / go() so in-doc handlers work.
-  // On /docs/[slug], navigate to the crawlable URL; on /?doc=, keep the SPA.
-  // Content is static, trusted HTML from src/data/docs-content.ts — not user input.
-  // eslint-disable-next-line qwik/no-use-visible-task
-  useVisibleTask$(() => {
-    const go = (id: string) => {
-      if (isDocsPath(window.location.pathname)) {
-        window.location.assign(`/docs/${id}`);
-        return false;
-      }
-      currentDoc.value = id;
-      window.history.pushState({}, "", `/?doc=${id}`);
-      window.scrollTo(0, 0);
-      return false;
-    };
-    (window as any).__go = go;
-    (window as any).go = go;
-  });
-
   // eslint-disable-next-line qwik/no-use-visible-task
   useVisibleTask$(({ track }) => {
     track(() => currentDoc.value);
@@ -77,14 +54,7 @@ export const DocsViewer = component$<DocsViewerProps>(({ currentDoc }) => {
                 <a
                   key={slug}
                   class={`dsa${slug === id ? " act" : ""}`}
-                  href={`/docs/${slug}`}
-                  onClick$={(e) => {
-                    if (docsRoute) return;
-                    e.preventDefault();
-                    currentDoc.value = slug;
-                    window.history.pushState({}, "", `/?doc=${slug}`);
-                    window.scrollTo(0, 0);
-                  }}
+                  href={docHref(slug)}
                 >
                   {label}
                 </a>

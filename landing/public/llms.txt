@@ -4,6 +4,8 @@
 
 - [Website](https://kaptan.to/)
 - [Documentation](https://kaptan.to/docs/)
+- [Quick Start](https://kaptan.to/docs/docs-quickstart/)
+- [CDC benchmarks](https://kaptan.to/docs/docs-benchmarks/)
 - [Source code](https://github.com/olucasandrade/kaptanto)
 
 Outputs include stdout, Server-Sent Events, gRPC, Kafka, NATS, Amazon SQS, Google Pub/Sub, and RabbitMQ.
