@@ -1,3 +1,4 @@
+import { shareCardMeta } from "../../../data/share-card";
 import { component$, useSignal, useTask$ } from "@builder.io/qwik";
 import type {
   DocumentHead,
@@ -60,7 +61,7 @@ export const onStaticGenerate: StaticGenerateHandler = async () => {
   };
 };
 
-export const head: DocumentHead = ({ params }) => {
+export const head: DocumentHead = ({ params, url }) => {
   const doc = SEO_DOCS_MAP.get(params.slug);
   if (!doc) {
     return {
@@ -78,8 +79,9 @@ export const head: DocumentHead = ({ params }) => {
       { property: "og:title", content: `${doc.title} | Kaptanto Docs` },
       { property: "og:description", content: doc.description },
       { property: "og:url", content: canonical },
-      { property: "og:image", content: "https://kaptan.to/og-image.png" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: `${doc.title} | Kaptanto Docs` },
+      { name: "twitter:description", content: doc.description },
+      ...shareCardMeta(doc.slug, url),
     ],
     links: siteStyleLinks,
   };

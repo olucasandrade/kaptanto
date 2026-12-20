@@ -25,7 +25,7 @@ describe("landing UI review recovery", () => {
     expect(src).toContain("prefers-reduced-motion");
   });
 
-  it("docs slug route uses og-image and ui-fixes.css", () => {
+  it("docs slug route uses per-guide social metadata and ui-fixes.css", () => {
     const src = readFileSync(
       path.join(
         landingRoot,
@@ -40,7 +40,7 @@ describe("landing UI review recovery", () => {
     );
     expect(src).toContain("DocsViewer");
     expect(src).toContain("Nav");
-    expect(src).toContain("og-image.png");
+    expect(src).toContain("shareCardMeta(doc.slug, url)");
     expect(src).toContain("/ui-fixes.css");
   });
 });

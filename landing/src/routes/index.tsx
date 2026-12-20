@@ -1,3 +1,4 @@
+import { shareCardMeta } from "../data/share-card";
 import { component$, useVisibleTask$ } from "@builder.io/qwik";
 import type { DocumentHead, RequestHandler } from "@builder.io/qwik-city";
 import { Nav } from "../components/nav/Nav";
@@ -66,7 +67,7 @@ export default component$(() => {
   );
 });
 
-export const head: DocumentHead = {
+export const head: DocumentHead = ({ url }) => ({
   title: "PostgreSQL and MongoDB CDC | Kaptanto",
   meta: [
     { name: "author", content: "Kaptanto" },
@@ -97,12 +98,7 @@ export const head: DocumentHead = {
         "Stream every insert, update, and delete from Postgres and MongoDB with one binary.",
     },
     { property: "og:url", content: "https://kaptan.to/" },
-    { property: "og:image", content: "https://kaptan.to/og-image.png" },
-    { property: "og:image:alt", content: "Kaptanto — universal database CDC" },
-    { property: "og:image:width", content: "1200" },
-    { property: "og:image:height", content: "630" },
-    { property: "og:image:type", content: "image/png" },
-    { name: "twitter:card", content: "summary_large_image" },
+    ...shareCardMeta("home", url),
     { name: "twitter:site", content: "@kaptanto" },
     { name: "twitter:title", content: "PostgreSQL and MongoDB CDC | Kaptanto" },
     {
@@ -110,7 +106,6 @@ export const head: DocumentHead = {
       content:
         "Open-source CDC with ten outputs (stdout, SSE, gRPC, webhook, vector, NATS, SQS, Kafka, Pub/Sub, RabbitMQ) plus optional MCP and actions.",
     },
-    { name: "twitter:image", content: "https://kaptan.to/og-image.png" },
   ],
   links: [
     { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -136,4 +131,4 @@ export const head: DocumentHead = {
       script: JSON.stringify(jsonLd),
     },
   ],
-};
+});

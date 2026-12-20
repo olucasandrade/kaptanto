@@ -1,0 +1,158 @@
+{
+  "home": {
+    "path": "/share/home.852e299cf879.png",
+    "alt": "Stream database changes · Postgres and MongoDB to real-time events"
+  },
+  "docs": {
+    "path": "/share/docs.643addc3eb16.png",
+    "alt": "Kaptanto docs · Sources, sinks and delivery guarantees"
+  },
+  "docs-intro": {
+    "path": "/share/docs-intro.e2e965cc0805.png",
+    "alt": "Introduction · Change data capture guide"
+  },
+  "docs-quickstart": {
+    "path": "/share/docs-quickstart.62dae13a98d0.png",
+    "alt": "Quick Start · Change data capture guide"
+  },
+  "docs-install": {
+    "path": "/share/docs-install.6d13df6ce91e.png",
+    "alt": "Installation · Change data capture guide"
+  },
+  "docs-postgres": {
+    "path": "/share/docs-postgres.5b9c648f6f65.png",
+    "alt": "Connect Postgres · Change data capture guide"
+  },
+  "docs-mongo": {
+    "path": "/share/docs-mongo.7e3c21be9486.png",
+    "alt": "Connect MongoDB · Change data capture guide"
+  },
+  "docs-schema": {
+    "path": "/share/docs-schema.31086266050d.png",
+    "alt": "Event Schema · Change data capture guide"
+  },
+  "docs-backfills": {
+    "path": "/share/docs-backfills.f0d4650f8bb4.png",
+    "alt": "Backfills · Change data capture guide"
+  },
+  "docs-consistency": {
+    "path": "/share/docs-consistency.43933225986c.png",
+    "alt": "Consistency Model · Change data capture guide"
+  },
+  "docs-ordering": {
+    "path": "/share/docs-ordering.cea8d4019669.png",
+    "alt": "Ordering & Partitions · Change data capture guide"
+  },
+  "docs-stdout": {
+    "path": "/share/docs-stdout.fe81ae296fda.png",
+    "alt": "stdout Output · Change data capture guide"
+  },
+  "docs-sse": {
+    "path": "/share/docs-sse.a60e928052bb.png",
+    "alt": "Server-Sent Events · Change data capture guide"
+  },
+  "docs-grpc": {
+    "path": "/share/docs-grpc.364ced6dd679.png",
+    "alt": "gRPC Output · Change data capture guide"
+  },
+  "docs-queue-sinks": {
+    "path": "/share/docs-queue-sinks.dda52d342af5.png",
+    "alt": "Queue Sinks · Change data capture guide"
+  },
+  "docs-webhook": {
+    "path": "/share/docs-webhook.e5e1ee808c00.png",
+    "alt": "Webhook Output · Change data capture guide"
+  },
+  "docs-vector": {
+    "path": "/share/docs-vector.d334ebacfe11.png",
+    "alt": "Vector Streaming & RAG · Change data capture guide"
+  },
+  "docs-cluster": {
+    "path": "/share/docs-cluster.6fea332a2e0c.png",
+    "alt": "Cluster Mode · Change data capture guide"
+  },
+  "docs-config": {
+    "path": "/share/docs-config.475ee92d2ce2.png",
+    "alt": "CLI & YAML Configuration · Change data capture guide"
+  },
+  "docs-filtering": {
+    "path": "/share/docs-filtering.bc1ebc953b7f.png",
+    "alt": "Filtering · Change data capture guide"
+  },
+  "docs-grouping": {
+    "path": "/share/docs-grouping.43524c62f854.png",
+    "alt": "Message Grouping · Change data capture guide"
+  },
+  "docs-ha": {
+    "path": "/share/docs-ha.99e37a8c4778.png",
+    "alt": "High Availability · Change data capture guide"
+  },
+  "docs-metrics": {
+    "path": "/share/docs-metrics.6be8150b3ccd.png",
+    "alt": "Metrics & Monitoring · Change data capture guide"
+  },
+  "docs-api": {
+    "path": "/share/docs-api.ad7d9998fb51.png",
+    "alt": "HTTP Endpoints · Change data capture guide"
+  },
+  "docs-troubleshooting": {
+    "path": "/share/docs-troubleshooting.d0d32d0f4c8e.png",
+    "alt": "Troubleshooting · Change data capture guide"
+  },
+  "docs-actions": {
+    "path": "/share/docs-actions.cfd6425d5f8d.png",
+    "alt": "Actions · Change data capture guide"
+  },
+  "docs-serverless": {
+    "path": "/share/docs-serverless.93733d153852.png",
+    "alt": "Serverless Actions · Change data capture guide"
+  },
+  "docs-routing": {
+    "path": "/share/docs-routing.9c83ceda5fb7.png",
+    "alt": "Routing Rules · Change data capture guide"
+  },
+  "docs-openapi": {
+    "path": "/share/docs-openapi.acf932a7fc94.png",
+    "alt": "OpenAPI Discovery · Change data capture guide"
+  },
+  "docs-mcp": {
+    "path": "/share/docs-mcp.9cdb549fa2f1.png",
+    "alt": "MCP Server · Change data capture guide"
+  },
+  "docs-ai-context": {
+    "path": "/share/docs-ai-context.33755bd16731.png",
+    "alt": "AI Event Contract · Change data capture guide"
+  },
+  "docs-events-sdk": {
+    "path": "/share/docs-events-sdk.1f91f2734c50.png",
+    "alt": "TypeScript SDK · Change data capture guide"
+  },
+  "docs-python-sdk": {
+    "path": "/share/docs-python-sdk.e729b8774fc5.png",
+    "alt": "Python SDK · Change data capture guide"
+  },
+  "docs-mastra": {
+    "path": "/share/docs-mastra.cccccf7291e3.png",
+    "alt": "Mastra Integration · Change data capture guide"
+  },
+  "docs-n8n": {
+    "path": "/share/docs-n8n.44aee92e725a.png",
+    "alt": "n8n Integration · Change data capture guide"
+  },
+  "docs-triggerdev": {
+    "path": "/share/docs-triggerdev.348415f144a9.png",
+    "alt": "Trigger.dev Integration · Change data capture guide"
+  },
+  "docs-inngest": {
+    "path": "/share/docs-inngest.d01f86691443.png",
+    "alt": "Inngest Integration · Change data capture guide"
+  },
+  "docs-aws-setup": {
+    "path": "/share/docs-aws-setup.8f1dd931b087.png",
+    "alt": "AWS Deployment Guide · Change data capture guide"
+  },
+  "docs-benchmarks": {
+    "path": "/share/docs-benchmarks.84bf14091f95.png",
+    "alt": "Benchmarks · Change data capture guide"
+  }
+}
