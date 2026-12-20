@@ -1,0 +1,246 @@
+{
+  "name": "KAPTANTO",
+  "domain": "kaptan.to",
+  "colors": [
+    "#061512",
+    "#10322b",
+    "#62f3b8",
+    "#ecfff6"
+  ],
+  "manifest": "src/data/share-cards.json",
+  "public": "public",
+  "cards": {
+    "home": {
+      "title": "Stream database changes",
+      "detail": "Postgres and MongoDB to real-time events",
+      "mark": "flow"
+    },
+    "docs": {
+      "title": "Kaptanto docs",
+      "detail": "Sources, sinks and delivery guarantees",
+      "mark": "document"
+    },
+    "docs-intro": {
+      "title": "Introduction",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-quickstart": {
+      "title": "Quick Start",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-install": {
+      "title": "Installation",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-postgres": {
+      "title": "Connect Postgres",
+      "detail": "Change data capture guide",
+      "mark": "flow",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-mongo": {
+      "title": "Connect MongoDB",
+      "detail": "Change data capture guide",
+      "mark": "flow",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-schema": {
+      "title": "Event Schema",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-backfills": {
+      "title": "Backfills",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-consistency": {
+      "title": "Consistency Model",
+      "detail": "Change data capture guide",
+      "mark": "network",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-ordering": {
+      "title": "Ordering & Partitions",
+      "detail": "Change data capture guide",
+      "mark": "network",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-stdout": {
+      "title": "stdout Output",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-sse": {
+      "title": "Server-Sent Events",
+      "detail": "Change data capture guide",
+      "mark": "flow",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-grpc": {
+      "title": "gRPC Output",
+      "detail": "Change data capture guide",
+      "mark": "flow",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-queue-sinks": {
+      "title": "Queue Sinks",
+      "detail": "Change data capture guide",
+      "mark": "flow",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-webhook": {
+      "title": "Webhook Output",
+      "detail": "Change data capture guide",
+      "mark": "flow",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-vector": {
+      "title": "Vector Streaming & RAG",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-cluster": {
+      "title": "Cluster Mode",
+      "detail": "Change data capture guide",
+      "mark": "network",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-config": {
+      "title": "CLI & YAML Configuration",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-filtering": {
+      "title": "Filtering",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-grouping": {
+      "title": "Message Grouping",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-ha": {
+      "title": "High Availability",
+      "detail": "Change data capture guide",
+      "mark": "network",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-metrics": {
+      "title": "Metrics & Monitoring",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-api": {
+      "title": "HTTP Endpoints",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-troubleshooting": {
+      "title": "Troubleshooting",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-actions": {
+      "title": "Actions",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-serverless": {
+      "title": "Serverless Actions",
+      "detail": "Change data capture guide",
+      "mark": "network",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-routing": {
+      "title": "Routing Rules",
+      "detail": "Change data capture guide",
+      "mark": "flow",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-openapi": {
+      "title": "OpenAPI Discovery",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-mcp": {
+      "title": "MCP Server",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-ai-context": {
+      "title": "AI Event Contract",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-events-sdk": {
+      "title": "TypeScript SDK",
+      "detail": "Change data capture guide",
+      "mark": "flow",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-python-sdk": {
+      "title": "Python SDK",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-mastra": {
+      "title": "Mastra Integration",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-n8n": {
+      "title": "n8n Integration",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-triggerdev": {
+      "title": "Trigger.dev Integration",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-inngest": {
+      "title": "Inngest Integration",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-aws-setup": {
+      "title": "AWS Deployment Guide",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    },
+    "docs-benchmarks": {
+      "title": "Benchmarks",
+      "detail": "Change data capture guide",
+      "mark": "document",
+      "label": "KAPTANTO DOCS"
+    }
+  }
+}

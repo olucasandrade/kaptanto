@@ -1,3 +1,4 @@
+import { shareCardMeta } from "../../data/share-card";
 import { component$ } from "@builder.io/qwik";
 import type { DocumentHead } from "@builder.io/qwik-city";
 import { SEO_DOCS } from "../../data/docs";
@@ -25,13 +26,22 @@ export default component$(() => {
   );
 });
 
+const title = "Kaptanto documentation";
+const description =
+  "Configure Postgres or MongoDB change capture, choose an output, and check delivery guarantees.";
+const url = "https://kaptan.to/docs/";
+
 export const head: DocumentHead = {
-  title: "Kaptanto Docs Index",
+  title,
   meta: [
-    {
-      name: "description",
-      content:
-        "Configure Postgres or MongoDB change capture, choose an output, and check delivery guarantees.",
-    },
+    { name: "description", content: description },
+    { property: "og:type", content: "website" },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:url", content: url },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: description },
+    ...shareCardMeta("docs"),
   ],
+  links: [{ rel: "canonical", href: url }],
 };
