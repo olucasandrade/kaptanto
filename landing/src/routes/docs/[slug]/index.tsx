@@ -61,7 +61,7 @@ export const onStaticGenerate: StaticGenerateHandler = async () => {
   };
 };
 
-export const head: DocumentHead = ({ params }) => {
+export const head: DocumentHead = ({ params, url }) => {
   const doc = SEO_DOCS_MAP.get(params.slug);
   if (!doc) {
     return {
@@ -81,7 +81,7 @@ export const head: DocumentHead = ({ params }) => {
       { property: "og:url", content: canonical },
       { name: "twitter:title", content: `${doc.title} | Kaptanto Docs` },
       { name: "twitter:description", content: doc.description },
-      ...shareCardMeta(doc.slug),
+      ...shareCardMeta(doc.slug, url),
     ],
     links: siteStyleLinks,
   };

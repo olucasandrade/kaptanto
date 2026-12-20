@@ -67,7 +67,7 @@ export default component$(() => {
   );
 });
 
-export const head: DocumentHead = {
+export const head: DocumentHead = ({ url }) => ({
   title: "PostgreSQL and MongoDB CDC | Kaptanto",
   meta: [
     { name: "author", content: "Kaptanto" },
@@ -98,7 +98,7 @@ export const head: DocumentHead = {
         "Stream every insert, update, and delete from Postgres and MongoDB with one binary.",
     },
     { property: "og:url", content: "https://kaptan.to/" },
-    ...shareCardMeta("home"),
+    ...shareCardMeta("home", url),
     { name: "twitter:site", content: "@kaptanto" },
     { name: "twitter:title", content: "PostgreSQL and MongoDB CDC | Kaptanto" },
     {
@@ -131,4 +131,4 @@ export const head: DocumentHead = {
       script: JSON.stringify(jsonLd),
     },
   ],
-};
+});

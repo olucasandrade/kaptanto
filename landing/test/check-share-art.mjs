@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 
 const fromLanding = (path) => new URL(`../${path}`, import.meta.url);
 const manifest = JSON.parse(
@@ -15,12 +16,35 @@ assert.deepEqual(
   ["home", "docs", ...guideKeys].sort(),
 );
 
+async function verifyPixels(png, path) {
+  const { data, info } = await sharp(png, { failOn: "warning" })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  assert.equal(info.width, 1200, path);
+  assert.equal(info.height, 630, path);
+  const colors = new Set();
+  for (let i = 0; i < data.length && colors.size <= 10; i += info.channels) {
+    colors.add(data.subarray(i, i + info.channels).toString("hex"));
+  }
+  assert.ok(colors.size > 10, `Image appears blank: ${path}`);
+}
+
+const blank = await sharp({
+  create: { width: 1200, height: 630, channels: 3, background: "#050505" },
+})
+  .png()
+  .toBuffer();
+await assert.rejects(
+  verifyPixels(blank, "blank fixture"),
+  /Image appears blank/,
+);
+
 const fingerprints = new Set();
 for (const { path, alt } of Object.values(manifest)) {
   const png = await readFile(fromLanding("dist" + path));
   assert.equal(png.subarray(1, 4).toString(), "PNG", path);
-  assert.equal(png.readUInt32BE(16), 1200, path);
-  assert.equal(png.readUInt32BE(20), 630, path);
+  await verifyPixels(png, path);
   // The old two-color stripe was 3.2 KB. Catch it and empty renders.
   assert.ok(png.length > 8_000 && png.length < 300_000, path);
   const digest = createHash("sha256").update(png).digest("hex").slice(0, 12);

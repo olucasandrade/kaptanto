@@ -29,19 +29,19 @@ export default component$(() => {
 const title = "Kaptanto documentation";
 const description =
   "Configure Postgres or MongoDB change capture, choose an output, and check delivery guarantees.";
-const url = "https://kaptan.to/docs/";
+const canonical = "https://kaptan.to/docs/";
 
-export const head: DocumentHead = {
+export const head: DocumentHead = ({ url }) => ({
   title,
   meta: [
     { name: "description", content: description },
     { property: "og:type", content: "website" },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
-    { property: "og:url", content: url },
+    { property: "og:url", content: canonical },
     { name: "twitter:title", content: title },
     { name: "twitter:description", content: description },
-    ...shareCardMeta("docs"),
+    ...shareCardMeta("docs", url),
   ],
-  links: [{ rel: "canonical", href: url }],
-};
+  links: [{ rel: "canonical", href: canonical }],
+});

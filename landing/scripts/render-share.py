@@ -125,7 +125,7 @@ def validate(image):
 
 
 def main():
-    spec = json.loads(Path(__file__).with_name('share-art.json').read_text())
+    spec = json.loads(Path(__file__).with_name('share-art.json').read_text(encoding='utf-8'))
     assets = ROOT / spec['public'] / 'share'
     assets.mkdir(parents=True,exist_ok=True)
     manifest = {}
@@ -140,8 +140,10 @@ def main():
         seen.add(digest)
         filename = f'{key}.{digest}.png'
         (assets / filename).write_bytes(body)
+        if key == "home":
+            (assets.parent / "og-image.png").write_bytes(body)
         manifest[key] = {'path': f'/share/{filename}', 'alt': f"{card['title']} · {card['detail']}"}
-    (ROOT / spec['manifest']).write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
+    (ROOT / spec['manifest']).write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

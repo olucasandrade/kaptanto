@@ -2,11 +2,15 @@ import cards from "./share-cards.json";
 
 type CardKey = keyof typeof cards;
 
-export function shareCardMeta(key: string) {
+export function shareCardMeta(key: string, url: URL) {
   const card = Object.prototype.hasOwnProperty.call(cards, key)
     ? cards[key as CardKey]
     : cards.docs;
-  const image = "https://kaptan.to" + card.path;
+  const origin =
+    url.protocol === "https:" && url.hostname.endsWith(".kaptanto.pages.dev")
+      ? url.origin
+      : "https://kaptan.to";
+  const image = origin + card.path;
   return [
     { property: "og:image", content: image },
     { property: "og:image:width", content: "1200" },
