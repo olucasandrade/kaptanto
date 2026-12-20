@@ -1,12 +1,7 @@
 {
   "name": "KAPTANTO",
   "domain": "kaptan.to",
-  "colors": [
-    "#061512",
-    "#10322b",
-    "#62f3b8",
-    "#ecfff6"
-  ],
+  "colors": ["#061512", "#10322b", "#62f3b8", "#ecfff6"],
   "manifest": "src/data/share-cards.json",
   "public": "public",
   "cards": {
