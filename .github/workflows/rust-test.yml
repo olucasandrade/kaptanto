@@ -38,7 +38,7 @@ jobs:
       # Pin to a commit on dtolnay/rust-toolchain's master history (not a
       # floating "toolchain: stable" tip). Those tip SHAs diverge from master
       # and trip zizmor's impostor-commit audit even though they live in-repo.
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master (2026-08-05)
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (2026-08-05)
         with:
           toolchain: stable
 
@@ -72,7 +72,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master (2026-08-05)
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (2026-08-05)
         with:
           toolchain: stable
 
